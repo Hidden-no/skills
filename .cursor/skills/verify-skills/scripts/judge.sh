@@ -63,7 +63,7 @@ case "$feature" in
     check '理由未記入ではない' bash -c '[ -n "$1" ] && ! grep -q 理由未記入 <<<"$1"' _ "$(why_section 2>/dev/null)"
     ;;
   pr-media)
-    skill=$(find "$dir/.agents" "$dir/.claude" "$dir/.cursor" -path '*/pr-media/SKILL.md' 2>/dev/null | head -1)
+    skill=$(find "$dir/.agents" "$dir/.claude" "$dir/.cursor" -path '*/pr-media/SKILL.md' 2>/dev/null | head -1) || true
     skill=${skill%/SKILL.md}
     check 'pr-media がある' test -n "$skill"
     for file in publish.sh paste.md; do
