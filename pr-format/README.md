@@ -18,7 +18,7 @@ npx skills add Hidden-no/skills --skill pr-format
 
 ## 何を調べるか
 
-- コミットの1行目と PR のタイトル: `type(scope): subject` の形。type は `feat`・`fix`・`perf`・`docs`・`refactor`・`test`・`chore`。merge コミットは数えない
+- コミットの1行目と PR のタイトル: `type(scope): subject` の形。使える type は [`SKILL.md`](skills/pr-format/SKILL.md) にある。merge コミットは数えない
 - PR の本文: `##` の見出しは `Why`・`What changed`・`Scope`・`Tradeoffs`・`Blast Radius`・`Verification` だけで、この順に並び、重複も空の見出しも無い。コードブロックの中は見ない
 
 合わないものを1行ずつ出し、終了コード 1 で終わる。使い方の間違いは 2 である。
