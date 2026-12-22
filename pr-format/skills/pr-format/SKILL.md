@@ -5,7 +5,7 @@ description: コミットするとき、PR を出すとき、PR のタイトル�
 
 # コミットと PR の形
 
-コミットの1行目と PR のタイトルは、`type(scope): subject` の形にする。type は `feat`・`fix`・`docs`・`refactor`・`test`・`chore` のどれかで、`(scope)` は省ける。
+コミットの1行目と PR のタイトルは、`type(scope): subject` の形にする。type は `feat`・`fix`・`perf`・`docs`・`refactor`・`test`・`chore` のどれかで、`(scope)` は省ける。
 
 PR の本文の `##` の見出しは、次の中から書くことがあるものだけを、この順に使う。`#` は使わない。`###` から下は自由である。
 
