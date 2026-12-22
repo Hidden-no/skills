@@ -50,7 +50,9 @@ export default [noComments.configs.recommended];
 
 - 設定が CommonJS なら `require("./tools/eslint/no-comments.mjs").default` で読む。Node 20.19 か 22.12 より古いと読めないので、設定を `eslint.config.mjs` にする。
 - `recommended` は `noInlineConfig: true` を付ける。ほかのルールの `eslint-disable` も効かなくなるので、いま使われているところは、設定の `files` で外すか、直す。
-- 許可を足すときは `"no-comments/no-comments": ["error", { allow: ["^…$"] }]` と書く。`@ts-` で始まる指示と `#__PURE__` は、書かなくても通る。
+- 許可を足すときは `"no-comments/no-comments": ["error", { allow: ["^…$"] }]` と書く。JavaScript と TypeScript の `@ts-expect-error` と `#__PURE__` は、書かなくても通る。
+- `@ts-expect-error` は、型エラーが直ると要らなくなったと `tsc` が知らせるので、残り続けない。うしろに理由を書いても通るのは、typescript-eslint の `ban-ts-comment` が理由を求めるからである。
+- `@ts-ignore` は落ちる。型エラーを直すか、`@ts-expect-error` に替える。`@ts-nocheck` も落ちる。`@ts-check` を使っているなら、`tsconfig.json` の `checkJs` に替えるか、`allow` に `"^@ts-check$"` を足す。
 - CSS と HTML は、`@eslint/css` の `css/css` と `@html-eslint/eslint-plugin` の `html/html` を `language` に書くと、同じルールで落ちる。JavaScript だけのルールは `files` で絞る。HTML の中の `<style>` と `<script>` のコメントは見ない。
 
 ### SwiftLint
@@ -83,7 +85,7 @@ linter に自前のルールを足せて、コメントが見えるなら、そ�
 
 - コメントのあるファイルが落ち、エラー文が出る。
 - 文字列の中にコメントの形がある、コメントの無いファイルが通る。
-- 許可した指示が通り、うしろに説明を続けると落ちる。`@ts-` の指示だけは、説明が続いても通る。
+- 許可した指示が通り、うしろに説明を続けると落ちる。`@ts-expect-error` だけは、説明が続いても通る。
 - このルールを止める指示を1行目に書いても、落ちる。
 - 自動修正があれば、`return /* x */value` にあたるコードが壊れない。
 
