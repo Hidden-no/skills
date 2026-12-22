@@ -1,5 +1,5 @@
-const defaultPatterns = [
-  /^@ts-[\w-]+/,
+const scriptPatterns = [
+  /^@ts-expect-error(?![\w-])/,
   /^#__PURE__$/,
 ];
 
@@ -90,7 +90,8 @@ const rule = {
   create(context) {
     const { sourceCode } = context;
     const allow = context.options[0]?.allow ?? [];
-    const patterns = defaultPatterns.concat(allow.map(compile));
+    const allowed = allow.map(compile);
+    const allowedInScript = scriptPatterns.concat(allowed);
 
     function check() {
       for (const comment of sourceCode.comments ?? sourceCode.getAllComments()) {
@@ -98,6 +99,8 @@ const rule = {
           continue;
         }
         const text = comment.value.trim();
+        const isScript = comment.type === "Line" || comment.type === "Block";
+        const patterns = isScript ? allowedInScript : allowed;
         if (patterns.some((pattern) => matches(pattern, text))) {
           continue;
         }

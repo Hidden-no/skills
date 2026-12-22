@@ -52,16 +52,8 @@ tester.run("no-comments", rule, {
       code: "// @ts-expect-error 型定義が古い\nconst value = 1;\n",
     },
     {
-      name: "@ts-ignore",
-      code: "// @ts-ignore\nconst value = 1;\n",
-    },
-    {
-      name: "ブロックの @ts-nocheck",
-      code: "/* @ts-nocheck */\nconst value = 1;\n",
-    },
-    {
-      name: "@ts-check",
-      code: "// @ts-check\nconst value = 1;\n",
+      name: "ブロックの @ts-expect-error",
+      code: "/* @ts-expect-error: 型定義が古い */\nconst value = 1;\n",
     },
     {
       name: "空白付きの #__PURE__",
@@ -77,7 +69,7 @@ tester.run("no-comments", rule, {
     },
     {
       name: "足した許可と、既定の許可",
-      code: "// @ts-ignore\n// prettier-ignore\nconst value = 1;\n",
+      code: "// @ts-expect-error\n// prettier-ignore\nconst value = 1;\n",
       options: [{ allow: ["^prettier-ignore$"] }],
     },
   ],
@@ -123,6 +115,12 @@ tester.run("no-comments", rule, {
       code: "// ts-expect-error\nconst value = 1;\n",
       errors: [{ messageId: "forbidden" }],
     },
+    ...["@ts-ignore", "@ts-ignore 型定義が古い", "@ts-nocheck", "@ts-check", "@ts-memo 回避策", "@ts-expect-errors", "@ts-expect-error-x"].map((text) => ({
+      name: `${text} は落とし、--fix では消さない`,
+      code: `// ${text}\nconst value = 1;\n`,
+      output: null,
+      errors: [{ messageId: "forbidden" }],
+    })),
     {
       name: "@ts- だけでは通さない",
       code: "// @ts-\nconst value = 1;\n",
@@ -287,6 +285,10 @@ describe("CSS", () => {
     assert.deepEqual(forbidden(lintCss('a { content: "/* s */"; }\n')), []);
   });
 
+  it("JavaScript の指示は通さない", () => {
+    assert.deepEqual(forbidden(lintCss("/* @ts-expect-error 回避策 */\n/* #__PURE__ */\na { color: red; }\n")), [1, 2]);
+  });
+
   it("--fix で消す", () => {
     assert.equal(lintCss("/* x */\na { color: red; /* y */ }\nb {/* z */color: red; }\n", { fix: true }), "a { color: red; }\nb {color: red; }\n");
   });
@@ -302,6 +304,10 @@ describe("CSS", () => {
 describe("HTML", () => {
   it("コメントは落とし、属性の中は通す", () => {
     assert.deepEqual(forbidden(lintHtml('<!-- x -->\n<p title="<!-- s -->">a</p>\n')), [1]);
+  });
+
+  it("JavaScript の指示は通さない", () => {
+    assert.deepEqual(forbidden(lintHtml("<!-- @ts-expect-error 回避策 -->\n<!-- #__PURE__ -->\n<p>a</p>\n")), [1, 2]);
   });
 
   it("--fix で消し、見た目の空白は増やさない", () => {
