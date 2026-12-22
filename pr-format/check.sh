@@ -28,6 +28,7 @@ printf '## What changed\n\n直した。\n' >"$work/good.md"
 
 title 'scope 付きのタイトル' 0 '' 'feat(web-app): 足す'
 title 'scope 無しのタイトル' 0 '' 'chore: 消す'
+title '速くする変更のタイトル' 0 '' 'perf(api): 速くする'
 title '形の無いタイトル' 1 'タイトル:' '画面を直す'
 title '知らない type' 1 'タイトル:' 'feature: 足す'
 title 'subject が無い' 1 'タイトル:' 'feat: '

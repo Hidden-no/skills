@@ -7,10 +7,10 @@ usage() {
 }
 
 subject_ok() {
-  printf '%s\n' "$1" | LC_ALL=C grep -Eq '^(feat|fix|docs|refactor|test|chore)(\([a-z0-9-]+\))?: [^[:space:]]'
+  printf '%s\n' "$1" | LC_ALL=C grep -Eq '^(feat|fix|perf|docs|refactor|test|chore)(\([a-z0-9-]+\))?: [^[:space:]]'
 }
 
-subject_rule='type(scope): subject の形にする（type は feat・fix・docs・refactor・test・chore。(scope) は省ける）'
+subject_rule='type(scope): subject の形にする（type は feat・fix・perf・docs・refactor・test・chore。(scope) は省ける）'
 
 commits() {
   local log sha subject failed=0
