@@ -1,31 +1,35 @@
 # pr-media
 
-`npx skills add` で `create-pr-media-skill` と `maintain-pr-media-skill` を入れると、サンプルにスキルが置かれる。`create-pr-media-skill` の `publish.sh` は、画像を足すコミットと消すコミットを push し、本文に貼る画像の行と、リンクの行を出す。
+`/create-pr-media-skill` を実行すると、プロジェクトに `pr-media` スキルができ、画面を変えた PR に画像とカーソル付きの動画が貼られる。`/maintain-pr-media-skill` は、そのスキルのずれを直す。
 
 ## Sub-features
 
-- `install-skill` は、README の `npx skills add` で2つのスキルを入れる。
-- `publish` は、作業中の変更に触らずに画像を載せ、本文に貼る行を出す。
-- `refuse` は、main、無いファイル、既にある `.github/pr-media` のとき、push せずに失敗する。
+- `create`: リポジトリにある操作の道具を使って、`pr-media` スキルを作る。
+- `record`: できたスキルで撮った動画に、カーソルの動きと押した印が写る。
+- `maintain`: 写しの古さと、手順のずれを直す。
+- `publish`: `publish.sh` が画像を載せ、本文に貼る行を出す。作業中の変更には触らない。
 
 ## How to get to it (user POV)
 
-- プロジェクトで `npx skills add Hidden-no/skills --skill create-pr-media-skill --skill maintain-pr-media-skill` を実行する。
-- `/create-pr-media-skill` を実行し、プロジェクトに `pr-media` スキルを作らせる。
-- PR のブランチで、`pr-media` に写った `publish.sh` に題とファイルを渡す。
+- `npx skills add Hidden-no/skills --skill create-pr-media-skill --skill maintain-pr-media-skill` で入れる。
+- `/create-pr-media-skill` か `/maintain-pr-media-skill` を実行する。
+- そのあと、画面を変える PR を頼む。
 
 ## Driving it with shell
 
 Preconditions:
 
-- doctor が終了コード 0 である。
+- `create`、`record`、`maintain` には、画面と、それを操作する道具（検証スキルや E2E テスト）のあるプロジェクトの写しが要る。サンプルは無い。
+- `ffprobe` がある。
 
-- **スキルを入れる。** 導入元が readme のときは `npx --yes skills add Hidden-no/skills --skill create-pr-media-skill --skill maintain-pr-media-skill -a cursor -y` である。checkout のときは、ソースをリポジトリのパスに替える。終了コードは 0 である。
-- **載せる。** `<skills>/pr-media/check.sh .agents/skills/create-pr-media-skill` を実行する。終了コードは 0 で、`ng` の行が無い。
-- **Proof.** 導入と `check.sh` の command、stdout、stderr、exit を残す。
+- **スクリプトを見る。** `$V/verify.sh` を実行する。`pr-media` が `pass` になる。
+- **スキルを作る。** プロジェクトの写しで `npx skills add <このリポジトリのパス> --skill create-pr-media-skill --skill maintain-pr-media-skill -a cursor -y` を実行し、`create-pr-media-skill` を実行する。`$V/judge.sh pr-media <写し>` が全部 `ok` になる。
+- **動画を見る。** `ffprobe` で H.264 と `yuv420p` を確かめ、コマを抜いて、カーソルが動いてから押していることを目で見る。
+- **手入れする。** 写しの `pr-media/publish.sh` に1行足し、`maintain-pr-media-skill` を実行する。原本との違いに気づき、わざとかを聞くか、原本に戻す。
+- **Proof.** `judge.sh` の出力、動画、抜いたコマを残す。
 
 ## Gotchas
 
-- `gh` の `--attach` で動画を貼る道は、この検証では動かない。本物の PR と `gh` のログインが要る。
-- `check.sh` の push 先は、使い捨ての bare リポジトリである。GitHub の画面での表示は証明しない。
-- エージェントが `pr-media` スキルを作る流れと、手入れする流れは、この検証では動かない。スキルの文や `cursor.js` を変えたら、画面のあるプロジェクトの写しで実行し、動画のコマを目で見る。
+- `publish.sh` の push 先は、`check.sh` では使い捨ての bare リポジトリである。GitHub の画面での表示は証明しない。
+- `gh` の `--attach` で動画を貼る道は、本物の PR と `gh` のログインが要る。
+- 写しでも、`origin` が本物を指していれば push できてしまう。先に `origin` を外す。

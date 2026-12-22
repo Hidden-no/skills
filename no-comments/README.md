@@ -39,5 +39,8 @@ pstack の `no-comments` は、差分のコメントを一度消し、隠れて�
 
 ## 確認
 
-- `npm install` のあとに `npm test`。`no-comments.mjs` を見る。
-- `./check-swift.sh`。`swiftlint.yml` を見る。SourceKit を使う `swiftlint` が要る。引数にスキルのフォルダを渡すと、入れたあとの `create-no-comments-lint` を見る。
+- `npm install` のあとに `npm test`。`no-comments.mjs` の判定と `--fix` を、細かく見る。
+- `./check-eslint.sh`。`no-comments.mjs` を、ESLint 9 と 10 の空のプロジェクトに写して見る。
+- `./check-swift.sh`。`swiftlint.yml` を見る。SourceKit を使う `swiftlint` が要る。
+
+`check-*.sh` の引数にスキルのフォルダを渡すと、入れたあとの `create-no-comments-lint` を見る。
