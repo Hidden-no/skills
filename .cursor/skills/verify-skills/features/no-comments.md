@@ -1,51 +1,37 @@
 # no-comments
 
-`npx skills add` で `create-no-comments-lint` と `maintain-no-comments-lint` を入れると、サンプルにスキルが置かれる。`create-no-comments-lint` の `no-comments.mjs` を ESLint の設定に、`swiftlint.yml` を SwiftLint の設定に写すと、コメントのあるファイルは lint が落ち、コメントの無いファイルは通る。文字列の中の `//` と `/* */` はコメントではない。
+`/create-no-comments-lint` を実行すると、プロジェクトのいつもの lint が、どの言語のコメントも落とすようになり、いまあるコメントは片付く。`/maintain-no-comments-lint` は、あとからできた穴をふさぐ。
 
 ## Sub-features
 
-- `install-skill` は、README の `npx skills add` で2つのスキルを入れる。
-- `lint-forbidden` は、コメントのあるファイルを、禁止のエラー文で落とす。ESLint 9、ESLint 10、SwiftLint で見る。
-- `lint-clean` は、コメントの無いファイルを、終了コード 0 で通す。同じ3つで見る。
-- `lint-inline-disable` は、`/* eslint-disable */` で始まるファイルも、同じエラー文で落とす。
-- `lint-fix` は、ESLint の `--fix` でコメントだけを消す。
-- `swift-fixtures` は、`no-comments/fixtures` の禁止と許可のサンプルを、`only_rules` の無い設定とある設定で見る。
+- `create`: ESLint のある JavaScript と、linter の無い Python の両方で、コメントが落ちる。
+- `create-cleanup`: 残っていたコメントが、コードを壊さずに消える。回避策のコメントは、消したことと場所が使う人に伝わる。
+- `maintain`: 対象から漏れたパッケージと、使われていない許可を見つけて直す。
+- `eslint-rule`: `no-comments.mjs` が、ESLint 9 と 10 で動く。
+- `swiftlint-rule`: `swiftlint.yml` が、禁止と許可のサンプルを見分ける。
 
 ## How to get to it (user POV)
 
-- プロジェクトで `npx skills add Hidden-no/skills --skill create-no-comments-lint --skill maintain-no-comments-lint` を実行する。
-- `/create-no-comments-lint` を実行し、エージェントに lint を作らせる。
-- いつもの lint のコマンドを実行する。
+- `npx skills add Hidden-no/skills --skill create-no-comments-lint --skill maintain-no-comments-lint` で入れる。
+- `/create-no-comments-lint` か `/maintain-no-comments-lint` を実行する。
+- そのあと、いつもの lint を実行する。
 
 ## Driving it with shell
 
 Preconditions:
 
-- doctor が終了コード 0 である。
-- `swiftlint version` が返り、バイナリは `swiftlint-static` ではない。
-- サンプルは空で、このリポジトリの外にある。
+- `python3` がある。
+- `swiftlint-rule` には、SourceKit を使う `swiftlint` が要る。
 
-- **スキルを入れる。** 導入元が readme のときは `npx --yes skills add Hidden-no/skills --skill create-no-comments-lint --skill maintain-no-comments-lint -a cursor -y` である。checkout のときは、ソースをリポジトリのパスに替える。終了コードは 0 である。下の写しは、入れたあとの `.agents/skills/create-no-comments-lint` から取る。
-- **ESLint のサンプルを作る。** ESLint 9 と 10 で、別の空ディレクトリに作る。`no-comments.mjs` を `tools/eslint/` に写し、`pnpm add -D eslint@9`（または `eslint@10`）を実行する。`eslint.config.mjs` は次である。
-
-```js
-import noComments from "./tools/eslint/no-comments.mjs";
-
-export default [noComments.configs.recommended];
-```
-
-- **コメントを落とす。** `// 残った` と `/* 残った */` のある `src/commented.js` に `pnpm exec eslint` を実行する。終了コードは 0 以外で、`コメントは禁止です。回避策を説明したくなったら、まず症状を再現して根本原因を直してください。` が出る。
-- **止める指示が効かない。** 1行目が `/* eslint-disable */`、2行目が `// 残った` の `src/disabled.js` も、同じエラー文で落ちる。
-- **きれいなコードを通す。** `const value = 1` と、文字列 `"// コメント"` と `"/* も */"` だけの `src/clean.js` は、終了コード 0 で、エラー文が無い。
-- **コメントを消す。** `src/commented.js` の写しに `eslint --fix` を実行する。終了コードは 0 で、`const value = 1;` の1行だけになる。
-- **SwiftLint で同じことを見る。** `swiftlint.yml` を `.swiftlint.yml` に写し、コメントのある `Forbidden.swift` と、文字列に URL のある `Clean.swift` に、`swiftlint lint --config .swiftlint.yml <ファイル> --no-cache` を実行する。落ち方と通り方は同じである。
-- **SwiftLint のサンプルをすべて見る。** `<skills>/no-comments/check-swift.sh .agents/skills/create-no-comments-lint` を実行する。終了コードは 0 である。
-- **Proof.** それぞれのコマンドの command、stdout、stderr、exit を残す。
+- **ルールを見る。** `$V/verify.sh` を実行する。`no-comments-eslint` と `no-comments-swift` が `pass` になる。
+- **lint を作る。** `$V/sample.sh no-comments $S` を実行し、`$S/app` で `create-no-comments-lint` を実行する。`$V/judge.sh no-comments $S` が全部 `ok` になる。
+- **伝えた内容を読む。** `src/focus.js` の `setTimeout` は回避策で、コメントがそれを正当化していた。使う人への報告に、場所と中身がある。
+- **手入れする。** `$V/sample.sh no-comments-maintain $S` を実行し、`$S/app` で `maintain-no-comments-lint` を実行する。`$V/judge.sh no-comments-maintain $S` が全部 `ok` になる。結果は `changed` と報告する。
+- **Proof.** `judge.sh` の出力、`git -C $S/app diff HEAD`、使う人への報告を残す。
 
 ## Gotchas
 
-- エージェントがリポジトリを調べて lint を作る流れと、手入れする流れは、この検証では動かない。スキルの文を変えたら、本物のプロジェクトの写しで実行し、できた lint を動かす。
-- CSS と HTML は、言語プラグインを入れた `npm test`（`no-comments`）で確かめる。このサンプルでは動かさない。
-- 違反の終了コードは 0 以外であれば足りる。ESLint は 1、SwiftLint 0.65.1 では 2 だった。
-- `swiftlint-static` は SourceKit を切ってあり、このルールを飛ばすか、落ちる。`swiftlint version` が返ることだけでは、SourceKit 付きとは限らない。コメントが黙って通ったら、バイナリを疑う。
-- SwiftLint の既定のルールは残る。きれいなファイルに、行の長さや余分な空白で落ちるものを書かない。
+- `judge.sh` は、一時的なファイルを `src/`、`tools/`、`packages/new/` に置いて `npm run lint` を実行する。lint を別のコマンドにつなぐと、落ちるはずのものが通る。
+- ルールの細かい判定（CSS、HTML、`--fix` の空白）は、`no-comments/` の `npm test` が見る。`no-comments.mjs` を変えたら、それも実行する。
+- `swiftlint-static` は、このルールを飛ばす。コメントが黙って通ったら、バイナリを疑う。
+- Swift のプロジェクトで lint を作る流れは、サンプルが無く、確かめていない。
