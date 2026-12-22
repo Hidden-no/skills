@@ -14,7 +14,7 @@ npx skills add Hidden-no/skills --skill create-pr-media-skill --skill maintain-p
 
 リポジトリは github.com にあり、`origin` がそれを指していること。
 
-1. [`/create-pr-media-skill`](skills/create-pr-media-skill/SKILL.md) を1回実行する。エージェントがリポジトリを調べ、いまある操作の道具に合わせて `pr-media` スキルを作り、`AGENTS.md` に1行を足す。
+1. [`/create-pr-media-skill`](skills/create-pr-media-skill/SKILL.md) を1回実行する。エージェントがリポジトリを調べ、いまある操作の道具に合わせて `pr-media` スキルを作り（道具が無ければ、撮影に要る分だけをその中に作る）、`AGENTS.md` に1行を足す。
 2. あとは、画面を変えた PR を出すたびに、エージェントが `pr-media` を使う。
 3. 手順どおりに動かなくなったら、[`/maintain-pr-media-skill`](skills/maintain-pr-media-skill/SKILL.md) を実行する。
 
