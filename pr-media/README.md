@@ -34,7 +34,7 @@ npx skills add Hidden-no/skills --skill create-pr-media-skill --skill maintain-p
 
 GIF は、置いたコミットの SHA を指すので、次のコミットで消しても、マージしてブランチを消しても開ける。squash でマージすれば、main の履歴に画像は残らない。merge commit や rebase でマージすると残る。
 
-静止画をつないだ動画では、どこを押したかが分からない。だからカーソルを描いて録画する。
+静止画をつないだ動画では、どこを押したかが分からない。だからカーソルを描いて録画する。モバイルアプリにはカーソルが無いので、タップした場所の印を写す。
 
 録画の道具は配らない。画面を動かす方法はプロジェクトごとに違い、web でないものもある。決めた道具を持ち込むと、もうある検証の手順と二重になる。リポジトリを調べて合うものを作る進め方は、[pstack](https://github.com/Hidden-no/sho/blob/main/guides/pstack.md) の `create-verification-skill` と `maintain-verification-skill` にならった。
 
