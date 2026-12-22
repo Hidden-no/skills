@@ -1,0 +1,11 @@
+custom_rules:
+  no_comments:
+    regex: '(?-s)(?<![A-Za-z0-9:])(?://|/\*)(?![ \t]*(?:swiftlint:(?:disable|enable)(?::(?:next|previous|this))?(?:[ \t:]|$)|swift-tools-version:[ \t]*[0-9]+\.[0-9]+(?:\.[0-9]+)?[ \t]*$))'
+    match_kinds:
+      - comment
+      - comment.mark
+      - comment.url
+      - doccomment
+      - doccomment.field
+    message: "コメントは禁止です。回避策を説明したくなったら、まず症状を再現して根本原因を直してください。"
+    severity: error
