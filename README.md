@@ -1,6 +1,6 @@
-# 秘伝のスキル
+# Hidden-no-Skills
 
-プロジェクトに入れて使うスキルです。もとになる考え方は [秘伝の書](https://github.com/Hidden-no/sho) にあります。
+プロジェクトに入れて使うスキルです。もとになる考え方は [Hidden-no-Sho](https://github.com/Hidden-no/sho) にあります。
 
 ## 基本の考え方
 
