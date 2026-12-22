@@ -18,6 +18,8 @@ npx skills add Hidden-no/skills --skill create-pr-media-skill --skill maintain-p
 2. あとは、画面を変えた PR を出すたびに、エージェントが `pr-media` を使う。
 3. 手順どおりに動かなくなったら、[`/maintain-pr-media-skill`](skills/maintain-pr-media-skill/SKILL.md) を実行する。
 
+要らなくなったら、`pr-media/` フォルダと、`AGENTS.md` の1行を消す。録画の仕組みはフォルダの中にまとまっている。
+
 できたスキルには、次の3つがそのまま写る。
 
 - [`paste.md`](skills/create-pr-media-skill/paste.md): 本文に貼る手順。`gh` の `--attach`（2.99 以上）が使えれば、動画のまま貼る。使えなければ GIF を画像として貼る。それも書き換えられるときは、リンクだけを置く。
