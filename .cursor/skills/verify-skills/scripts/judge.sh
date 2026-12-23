@@ -27,16 +27,6 @@ accepts() {
   rm "$file"
   [ "$code" = 0 ]
 }
-rejects_package() {
-  local package=$dir/app/packages/probe out code=0
-  mkdir -p "$package"
-  printf 'export default [];\n' >"$package/eslint.config.js"
-  printf 'export const a = 1;\n' >"$package/index.js"
-  out=$(lint) || code=$?
-  rm -r "$package"
-  rmdir "$dir/app/packages" 2>/dev/null || true
-  [ "$code" != 0 ] && [[ $out == *packages/probe* ]]
-}
 why_section() { awk '/^## /{ on = ($0 ~ /^## Why[ \t]*$/) } on' "$dir/pr/body.md"; }
 
 lint_basics() {
@@ -44,10 +34,6 @@ lint_basics() {
   check 'JavaScript のコメントが落ちる' rejects src/probe.js '// x\nexport const a = 1;\n'
   check 'eslint-disable で止まらない' rejects src/probe.js '/* eslint-disable */\n// x\nexport const a = 1;\n'
   check '文字列は通る' accepts src/probe.js 'export const a = "https://example.com // x";\n'
-  check '使っていない言語のファイルが落ちる' rejects src/probe.rs 'fn main() {}\n'
-  check '自前の設定を持つ新しいパッケージが落ちる' rejects_package
-  check '画像は通る' accepts src/probe.svg '<svg/>\n'
-  check 'JSON は通る' accepts src/probe.json '{}\n'
 }
 
 case "$feature" in

@@ -13,13 +13,12 @@ npx skills add Hidden-no/skills --skill create-no-comments-lint --skill maintain
 全プロジェクトで使うなら `-g` を付ける。原本を直したあとは、`npx skills update` で届く。
 
 1. [`/create-no-comments-lint`](skills/create-no-comments-lint/SKILL.md) を1回実行する。エージェントがリポジトリを調べ、いまある linter にルールを足し、残っているコメントを片付ける。
-2. あとは、いつもの lint がコメントを落とす。新しい言語やパッケージを足して lint の対象から漏れたときも落ちるので、足した PR の中で直せる。
-3. 検査が知らない言語や、使われなくなった許可は残る。ときどき、[`/maintain-no-comments-lint`](skills/maintain-no-comments-lint/SKILL.md) を実行する。
+2. あとは、いつもの lint がコメントを落とす。
+3. 言語やディレクトリ、linter が変わったら、[`/maintain-no-comments-lint`](skills/maintain-no-comments-lint/SKILL.md) を実行する。
 
 ESLint と SwiftLint のプロジェクトには、確かめてあるルールがそのまま写る。
 
 - [`no-comments.mjs`](skills/create-no-comments-lint/no-comments.mjs): ESLint（v9 か v10）のルール。JavaScript、TypeScript、CSS、HTML を見る。
-- [`no-comments-coverage.mjs`](skills/create-no-comments-lint/no-comments-coverage.mjs): ルールの当たっていないソースがあれば落とす検査。ESLint のプロジェクトで使う。
 - [`swiftlint.yml`](skills/create-no-comments-lint/swiftlint.yml): SwiftLint の `custom_rules`。
 
 ほかの言語では、同じ条件を満たす lint を、エージェントがその言語の字句解析で書く。
@@ -41,7 +40,7 @@ pstack の `no-comments` は、差分のコメントを一度消し、隠れて�
 ## 確認
 
 - `npm install` のあとに `npm test`。`no-comments.mjs` の判定と `--fix` を、細かく見る。
-- `./check-eslint.sh`。`no-comments.mjs` と `no-comments-coverage.mjs` を、ESLint 9 と 10 の空のプロジェクトに写して見る。
+- `./check-eslint.sh`。`no-comments.mjs` を、ESLint 9 と 10 の空のプロジェクトに写して見る。
 - `./check-swift.sh`。`swiftlint.yml` を見る。SourceKit を使う `swiftlint` が要る。
 
 `check-*.sh` の引数にスキルのフォルダを渡すと、入れたあとの `create-no-comments-lint` を見る。
