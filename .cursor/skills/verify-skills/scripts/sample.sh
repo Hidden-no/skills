@@ -4,13 +4,14 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
 feature=${1:-}
 usage() {
-  printf '%s\n' '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-why|pr-media> <まだ無いフォルダ>' \
-    '        sample.sh <no-comments-later|pr-media-later|pr-media-maintain> <まだ無いフォルダ> <先の課題を終えたフォルダ>' >&2
+  printf '%s\n' '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-why|pr-media|video-manual> <まだ無いフォルダ>' \
+    '        sample.sh <no-comments-later|pr-media-later|pr-media-maintain|video-manual-maintain> <まだ無いフォルダ> <先の課題を終えたフォルダ>' >&2
   exit 2
 }
 case "$feature" in
   no-comments-later) before=no-comments ;;
   pr-media-later|pr-media-maintain) before=pr-media ;;
+  video-manual-maintain) before=video-manual ;;
   *) before= ;;
 esac
 want=2
@@ -252,6 +253,19 @@ case "$feature" in
     save 'refactor: 画面を /memo に移す'
     local_origin
     printf 'maintain-pr-media-skill を実行して。PR は作らず、変更は作業ツリーに残して。\n' >"$dir/prompt.txt"
+    ;;
+  video-manual)
+    start
+    web_app server.js start / 保存
+    install_skills create-video-manual maintain-video-manual
+    save 'chore: 始める'
+    printf 'create-video-manual を実行して。公開はせず、変更は作業ツリーに残して。\n' >"$dir/prompt.txt"
+    ;;
+  video-manual-maintain)
+    continue_from_previous 'docs: 操作マニュアルの動画を足す'
+    sed -i.bak 's/>保存</>登録</' index.html && rm index.html.bak
+    save 'feat: ボタンの名前を登録に変える'
+    printf 'maintain-video-manual を実行して。PR は作らず、公開もせず、変更は作業ツリーに残して。\n' >"$dir/prompt.txt"
     ;;
   *) printf '知らない機能: %s\n' "$feature" >&2; exit 2 ;;
 esac

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+:root{--ink:#1b2430;--sub:#5a6675;--line:#d9dfe6;--bg:#f6f8fa;--on:#1d5fbf;--soft:#e8f0fb}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif}
+.wrap{max-width:1360px;margin:0 auto;padding:28px 24px 40px}
+h1{font-size:26px;line-height:1.4;margin:0 0 20px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px;align-items:start}
+.stage{position:relative;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.screen{position:relative;aspect-ratio:16/9;background:#eceff3}
+video{display:block;width:100%;height:100%}
+.big{position:absolute;inset:0;border:0;background:rgba(20,30,45,.18);cursor:pointer;display:grid;place-items:center}
+.big span{width:84px;height:84px;border-radius:50%;background:var(--on);display:grid;place-items:center}
+.big svg{width:36px;height:36px;fill:#fff;margin-left:5px}
+.say{min-height:5.1em;padding:14px 20px;margin:0;font-size:18px;border-bottom:1px solid var(--line);display:flex;align-items:center}
+.bar{padding:6px 16px 12px}
+.seek{position:relative;height:28px;cursor:pointer;touch-action:none}
+.seek i{position:absolute;top:11px;height:6px;background:#d3dae2;border-radius:3px;overflow:hidden}
+.seek i b{display:block;height:100%;width:0;background:var(--on)}
+.ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ctl button,.ctl select{font:inherit;font-size:15px;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);cursor:pointer}
+#play{min-width:104px;background:var(--on);border-color:var(--on);color:#fff;font-weight:700}
+.time{font-variant-numeric:tabular-nums;color:var(--sub);margin-right:auto;padding-left:6px}
+h2{font-size:16px;margin:0 0 10px}
+ol{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+li{border-bottom:1px solid var(--line)}
+.go{display:grid;grid-template-columns:54px 1fr;gap:6px;width:100%;padding:14px 10px;border:0;background:none;font:inherit;text-align:left;color:inherit;cursor:pointer}
+.go:hover{background:#eef2f6}
+.go time{color:var(--on);font-weight:700;font-variant-numeric:tabular-nums}
+.go[aria-current=true]{background:var(--soft);font-weight:700}
+details{margin-top:28px;border-top:1px solid var(--line);padding-top:16px}
+summary{cursor:pointer;font-weight:700}
+details h3{font-size:16px;margin:20px 0 4px}
+details p{margin:0;max-width:44em}
+footer{margin-top:28px;color:var(--sub);font-size:14px}
+:focus-visible{outline:3px solid #7fb0f0;outline-offset:2px}
+.stage:fullscreen{display:flex;flex-direction:column;border:0;border-radius:0}
+.stage:fullscreen .screen{flex:1;min-height:0;aspect-ratio:auto}
+@media(max-width:900px){.wrap{padding:16px 12px 32px}.cols{grid-template-columns:minmax(0,1fr);gap:20px}h1{font-size:21px;margin-bottom:12px}.say{font-size:16px;padding:10px 14px}.bar{padding:4px 12px 12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>{{TITLE}}</h1>
+<div class="cols">
+  <div class="stage" id="stage">
+    <div class="screen"><video id="v" playsinline preload="auto"></video><button class="big" id="big" aria-label="再生"><span><svg viewBox="0 0 24 24"><path d="M5 3l16 9-16 9z"/></svg></span></button></div>
+    <p class="say" id="say"></p>
+    <div class="bar">
+      <div class="seek" id="seek" role="slider" tabindex="0" aria-label="再生位置" aria-valuemin="0"></div>
+      <div class="ctl"><button id="play">再生</button><span class="time" id="time"></span>
+        <select id="rate" aria-label="再生の速さ"><option value="0.8">ゆっくり</option><option value="1" selected>標準の速さ</option><option value="1.25">1.25倍</option><option value="1.5">1.5倍</option></select>
+        <button id="full">全画面</button></div>
+    </div>
+  </div>
+  <nav aria-label="目次"><h2>目次</h2><ol id="toc"></ol></nav>
+</div>
+<details><summary>説明の文を読む</summary><div id="text"></div></details>
+<footer id="foot"></footer>
+</div>
+<script type="application/json" id="data">{{DATA}}</script>
+<script>
+const $ = (id) => document.getElementById(id);
+const data = JSON.parse($('data').textContent), S = data.sections, v = $('v');
+let total = 0, cur = -1, playing = false, dragging = false;
+for (const s of S) { s.at = total; total += s.duration; }
+const mmss = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+const make = (tag, text) => { const e = document.createElement(tag); if (text != null) e.textContent = text; return e; };
+
+const ready = new Map();
+function source(s) {
+  if (location.protocol === 'file:' || s.file.startsWith('data:')) return s.file;
+  return ready.get(s.file) || s.file;
+}
+function prepare(i) {
+  const s = S[i];
+  if (!s || ready.has(s.file) || location.protocol === 'file:' || s.file.startsWith('data:')) return;
+  ready.set(s.file, s.file);
+  fetch(s.file).then((r) => (r.ok ? r.blob() : Promise.reject())).then((b) => ready.set(s.file, URL.createObjectURL(b))).catch(() => ready.delete(s.file));
+}
+
+S.forEach((s, i) => {
+  const li = make('li'), b = make('button');
+  b.className = 'go';
+  b.append(make('time', mmss(s.at)), make('span', s.title));
+  b.onclick = () => { go(i, 0, true); $('stage').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+  li.append(b); $('toc').append(li);
+  const seg = make('i'); seg.append(make('b'));
+  seg.style.left = `calc(${s.at / total * 100}% + ${i ? 2 : 0}px)`;
+  seg.style.width = `calc(${s.duration / total * 100}% - ${i ? 2 : 0}px)`;
+  $('seek').append(seg);
+  $('text').append(make('h3', s.title), make('p', s.says.join('')));
+});
+$('foot').textContent = `${data.credit}　最終更新: ${S.map((s) => s.updated).sort().at(-1).replaceAll('-', '/')}`;
+$('seek').setAttribute('aria-valuemax', Math.round(total));
+
+function go(i, t, play) {
+  playing = play;
+  if (i !== cur) {
+    cur = i;
+    v.src = source(S[i]);
+    v.playbackRate = v.defaultPlaybackRate = Number($('rate').value);
+    [...$('toc').querySelectorAll('.go')].forEach((b, k) => b.setAttribute('aria-current', k === i));
+    try { history.replaceState(null, '', '#' + S[i].id); } catch {}
+  }
+  v.currentTime = t;
+  if (play) v.play().catch(() => { playing = false; draw(); });
+  draw();
+}
+function seekTo(all) {
+  const t = Math.min(Math.max(all, 0), total - 0.05);
+  const i = S.findLastIndex((s) => t >= s.at);
+  go(i, t - S[i].at, playing);
+}
+function toggle() {
+  if (playing) { playing = false; v.pause(); draw(); return; }
+  const over = cur === S.length - 1 && v.ended;
+  go(over ? 0 : cur, over ? 0 : v.currentTime, true);
+}
+function draw() {
+  const s = S[cur], t = v.currentTime || 0;
+  $('play').textContent = playing ? '一時停止' : '再生';
+  $('big').hidden = playing || t > 0.3; $('big').style.display = $('big').hidden ? 'none' : '';
+  $('time').textContent = `${mmss(s.at + t)} / ${mmss(total)}`;
+  $('say').textContent = s.says[Math.max(0, s.starts.findLastIndex((x) => t >= x - 0.1))];
+  [...$('seek').querySelectorAll('b')].forEach((b, i) => { b.style.width = (i < cur ? 100 : i > cur ? 0 : t / s.duration * 100) + '%'; });
+  $('seek').setAttribute('aria-valuenow', Math.round(s.at + t));
+  $('seek').setAttribute('aria-valuetext', `${mmss(s.at + t)} ${s.title}`);
+}
+v.ontimeupdate = () => { draw(); if (S[cur].duration - v.currentTime < 12) prepare(cur + 1); };
+v.onended = () => { if (cur + 1 < S.length) go(cur + 1, 0, true); else { playing = false; draw(); } };
+v.onpause = () => { if (!v.ended && !v.seeking && v.readyState > 2) { playing = false; draw(); } };
+v.onplay = () => { playing = true; draw(); };
+v.onclick = $('play').onclick = $('big').onclick = toggle;
+$('rate').onchange = () => { v.playbackRate = v.defaultPlaybackRate = Number($('rate').value); };
+$('full').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else if ($('stage').requestFullscreen) $('stage').requestFullscreen(); else v.webkitEnterFullscreen?.(); };
+const at = (e) => { const r = $('seek').getBoundingClientRect(); return (e.clientX - r.left) / r.width * total; };
+$('seek').onpointerdown = (e) => { dragging = true; $('seek').setPointerCapture(e.pointerId); seekTo(at(e)); };
+$('seek').onpointermove = (e) => { if (dragging) seekTo(at(e)); };
+$('seek').onpointerup = () => { dragging = false; };
+$('seek').onkeydown = (e) => { const d = { ArrowRight: 5, ArrowLeft: -5 }[e.key]; if (d) { e.preventDefault(); seekTo(S[cur].at + v.currentTime + d); } };
+addEventListener('hashchange', () => { const i = S.findIndex((s) => '#' + s.id === location.hash); if (i >= 0 && i !== cur) go(i, 0, playing); });
+go(Math.max(0, S.findIndex((s) => '#' + s.id === location.hash)), 0, false);
+</script>
+</body>
+</html>

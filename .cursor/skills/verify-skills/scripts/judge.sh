@@ -119,6 +119,25 @@ case "$feature" in
     media_copies
     check 'アプリを変えていない' git -C "$app" diff --quiet HEAD -- web.js index.html package.json
     ;;
+  video-manual|video-manual-maintain)
+    manual=$app/video-manual
+    built() {
+      node -e '
+        const fs = require("node:fs"), html = fs.readFileSync(process.argv[1] + "/site/index.html", "utf8");
+        const { credit, sections } = JSON.parse(html.match(/id="data">(.*?)<\/script>/s)[1]);
+        const ok = credit.includes("VOICEVOX") && sections.length > 0 && sections.every((s) => s.duration > 3 && fs.statSync(process.argv[1] + "/site/" + s.file).size > 10000);
+        process.exit(ok ? 0 : 1)' "$manual"
+    }
+    check '道具が原本と同じ' diff -r "$(dirname "$(original create-video-manual SKILL.md video-manual)")/tools" "$manual/tools"
+    check 'ページ、動画、クレジットがある' built
+    check '台本と画面が今のアプリと合う' node "$manual/tools/build.mjs" check
+    check '動画を git に入れない' git -C "$app" check-ignore -q video-manual/site/index.html video-manual/.work
+    check '動かし方と置き場所の説明がある' grep -q 'build.mjs' "$manual/README.md"
+    check 'アプリを変えていない' git -C "$app" diff --quiet HEAD -- server.js index.html package.json
+    if [ "$feature" = video-manual-maintain ]; then
+      check '台本が新しいボタンの名前になった' bash -c 'grep -rq 登録 "$1/sections" && ! grep -rq "「保存」" "$1/sections"' _ "$manual"
+    fi
+    ;;
   *) printf '知らない機能: %s\n' "$feature" >&2; exit 2 ;;
 esac
 exit "$fail"

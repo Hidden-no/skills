@@ -18,7 +18,9 @@ need npx '導入に要る'
 optional swiftlint 'no-comments の Swift が未確認になる'
 optional swift 'Linux では swiftlint が SourceKit を読むのに要る'
 optional python3 'no-comments のスキルを動かす確認に要る'
-optional ffprobe 'pr-media のスキルを動かす確認に要る'
+optional ffprobe 'pr-media のスキルを動かす確認と、video-manual に要る'
+optional ffmpeg 'video-manual が未確認になる'
+if NODE_PATH="${NODE_PATH:-}:$(npm root -g)" node -e 'require.resolve("playwright")' 2>/dev/null; then printf 'ok playwright\n'; else printf 'optional playwright: video-manual が未確認になる\n'; fi
 
 for readme in "$root"/*/README.md; do
   dir=$(dirname "$readme")

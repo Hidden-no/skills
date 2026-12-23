@@ -1,0 +1,116 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { encode, record, rehearse, run } from './record.mjs';
+import { HOME, model, python } from './setup.mjs';
+
+const mode = process.argv[2];
+if (!['check', 'build'].includes(mode)) { console.error('使い方: build.mjs <check|build> [--all]'); process.exit(2); }
+const all = process.argv.includes('--all');
+const tool = (name) => fileURLToPath(new URL(name, import.meta.url));
+const root = tool('..');
+const shots = path.join(root, 'shots'), site = path.join(root, 'site'), work = path.join(root, '.work'), now = path.join(work, 'shots');
+const read = (file, fallback) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : fallback);
+const write = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
+const sha = (...parts) => { const h = crypto.createHash('sha256'); for (const p of parts) h.update(p).update('\0'); return h.digest('hex').slice(0, 12); };
+
+const conf = read(path.join(root, 'manual.json'));
+const readings = read(path.join(root, 'readings.json'), []);
+const state = read(path.join(root, 'state.json'), {});
+const takes = read(path.join(site, 'takes.json'), {});
+const machine = `${process.platform}-${process.arch}`;
+if (!fs.existsSync(python) || !fs.existsSync(model(conf.voice.model))) { console.error('音声の用意が無い。先に setup.mjs を実行する'); process.exit(1); }
+
+const app = await import(pathToFileURL(path.join(root, 'app.mjs')));
+const sections = await Promise.all(conf.sections.map(async (id) => {
+  const file = path.join(root, 'sections', id + '.mjs');
+  return { ...(await import(pathToFileURL(file))).default, id, source: fs.readFileSync(file, 'utf8') };
+}));
+
+function differs(a, b) {
+  if (!fs.existsSync(a)) return true;
+  const pixels = (file) => run('ffmpeg', ['-v', 'error', '-i', file, '-f', 'rawvideo', '-pix_fmt', 'gray', '-']);
+  const x = pixels(a), y = pixels(b);
+  if (x.length !== y.length) return true;
+  let count = 0;
+  for (let i = 0; i < x.length; i++) if (Math.abs(x[i] - y[i]) > 24) count++;
+  return count > 40;
+}
+
+function speak() {
+  const spoken = (text) => text.replace(/(^|[、。])「/g, '$1').replaceAll('「', '、').replaceAll('」', '').replace(/(?<=[^\x00-\x7f]) +| +(?=[^\x00-\x7f])/g, '');
+  const texts = sections.flatMap((s) => s.steps.map((step) => step.say));
+  const job = { ...conf.voice, readings, texts: texts.map(spoken) };
+  const voices = JSON.parse(run(python, [tool('voice.py'), HOME, path.join(work, 'voice')], { input: JSON.stringify(job) }));
+  fs.writeFileSync(path.join(work, 'readings.txt'), voices.map((v) => `${v.text}\n  ${v.reading}`).join('\n') + '\n');
+  for (const v of voices) v.ms = Math.round(Number(run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', v.file])) * 1000);
+  for (const s of sections) s.voices = voices.splice(0, s.steps.length);
+}
+
+fs.rmSync(now, { recursive: true, force: true });
+for (const dir of [shots, now, path.join(site, 'videos')]) fs.mkdirSync(dir, { recursive: true });
+speak();
+
+const changed = [], missing = [];
+let broken = false;
+for (const s of sections) {
+  try { await rehearse(app, s, now); } catch (error) { broken = true; console.log(`✗ ${s.id}: ${error.message}`); continue; }
+  s.key = sha(s.source, ...s.voices.map((v) => v.key));
+  const old = state[s.id];
+  const why = [];
+  if (!old) why.push('まだ作っていない');
+  else {
+    if (old.key !== s.key) why.push('台本か読みが変わった');
+    if (old.machine !== machine) why.push(`前と違う種類のマシン（${old.machine}）で撮ったので、画面を比べられない`);
+    else {
+      const steps = s.steps.map((_, i) => i + 1).filter((n) => differs(path.join(shots, `${s.id}-${n}.png`), path.join(now, `${s.id}-${n}.png`)));
+      if (steps.length) why.push(`画面が変わった（手順 ${steps.join('・')}）`);
+    }
+  }
+  if (why.length) changed.push(s);
+  else if (!takes[s.id] || takes[s.id].video !== old.video || !fs.existsSync(path.join(site, 'videos', old.video))) { missing.push(s); why.push('変わりなし。手元に動画が無い'); }
+  console.log(`${changed.includes(s) ? '●' : '○'} ${s.id}: ${why.join('、') || '変わりなし'}`);
+}
+if (broken) { console.log('操作できない手順があるので、動画は作らない。'); process.exit(1); }
+if (mode === 'check') process.exit(changed.length || Object.keys(state).some((id) => !conf.sections.includes(id)) ? 3 : 0);
+
+const save = () => {
+  write(path.join(root, 'state.json'), Object.fromEntries(Object.entries(state).sort()));
+  write(path.join(site, 'takes.json'), takes);
+};
+const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }).format(new Date());
+for (const s of all ? sections : [...changed, ...missing]) {
+  console.log(`撮影: ${s.id}`);
+  const frames = path.join(work, 'frames-' + s.id), draft = path.join(work, s.id + '.mp4');
+  let take;
+  try { take = await record(app, s, s.voices, frames); } catch (error) { console.log(`✗ ${s.id}: 撮影中に止まった。${error.message}`); process.exit(1); }
+  encode(s.voices, take, frames, draft);
+  run('ffmpeg', ['-v', 'error', '-y', '-i', draft, '-vf', `fps=1/2,scale=640:-1,tile=4x${Math.ceil(take.duration / 8) + 1}`, '-frames:v', '1', path.join(work, s.id + '.jpg')]);
+  if (all || changed.includes(s)) {
+    for (const file of fs.readdirSync(shots)) if (file.replace(/-\d+\.png$/, '') === s.id) fs.rmSync(path.join(shots, file));
+    const files = s.steps.map((_, i) => `${s.id}-${i + 1}.png`);
+    for (const file of files) fs.copyFileSync(path.join(now, file), path.join(shots, file));
+    state[s.id] = { key: s.key, video: `${s.id}.${sha(s.key, ...files.map((file) => fs.readFileSync(path.join(now, file))))}.mp4`, machine, updated: today };
+  }
+  takes[s.id] = { video: state[s.id].video, ...take };
+  fs.copyFileSync(draft, path.join(site, 'videos', takes[s.id].video));
+  fs.rmSync(frames, { recursive: true, force: true });
+  save();
+}
+
+const known = (id) => conf.sections.includes(id);
+for (const id of Object.keys(state)) if (!known(id)) delete state[id];
+for (const id of Object.keys(takes)) if (!known(id)) delete takes[id];
+for (const file of fs.readdirSync(shots)) if (!known(file.replace(/-\d+\.png$/, ''))) fs.rmSync(path.join(shots, file));
+for (const file of fs.readdirSync(path.join(site, 'videos'))) if (!Object.values(takes).some((t) => t.video === file)) fs.rmSync(path.join(site, 'videos', file));
+save();
+
+const data = {
+  title: conf.title, credit: conf.voice.credit,
+  sections: sections.map((s) => ({ id: s.id, title: s.title, file: 'videos/' + takes[s.id].video, duration: takes[s.id].duration, starts: takes[s.id].starts, updated: state[s.id].updated, says: s.steps.map((step) => step.say) })),
+};
+const escape = (text) => text.replace(/[&<]/g, (c) => ({ '&': '&amp;', '<': '&lt;' })[c]);
+const page = fs.readFileSync(tool('page.html'), 'utf8');
+fs.writeFileSync(path.join(site, 'index.html'), page.replaceAll('{{TITLE}}', () => escape(conf.title)).replace('{{DATA}}', () => JSON.stringify(data).replaceAll('<', '\\u003c')));
+console.log(`できた: ${path.join(site, 'index.html')}`);
