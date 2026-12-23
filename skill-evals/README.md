@@ -1,6 +1,8 @@
-# スキルの変更を比べる
+# スキルの評価を残す
 
-スキルを変えたとき、その変更に意味があったかを、変更前と同じ課題で比べて確かめる。課題も判定もスキルごとに違うので、できあがったものは配らない。リポジトリに合う `evals/` を作るスキルと、それを手入れするスキルを配る。
+スキルの変更を毎回同じ条件で評価できるように、課題、合否の判定、結果をリポジトリの `evals/` に残す。ここのスキルは評価をしない。評価そのものは、外の評価用のスキルに任せる。
+
+課題も判定もスキルごとに違うので、できあがったものは配らない。リポジトリに合う `evals/` を作るスキルと、それを手入れするスキルを配る。
 
 自分でスキルを書いているリポジトリで使う。
 
@@ -14,11 +16,11 @@ npx skills add Hidden-no/skills --skill create-skill-evals --skill maintain-skil
 
 全プロジェクトで使うなら `-g` を付ける。原本を直したあとは、`npx skills update` で届く。
 
-比べ方を決める評価用のスキルは、別に要る。[pstack の Eval](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/eval.md) や [Anthropic の `skill-creator`](https://github.com/anthropics/skills/tree/main/skills/skill-creator) などである。見当たらなければ、エージェントがどれを使うかを聞く。
+評価をするスキルは、別に要る。[pstack の Eval](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/eval.md) や [Anthropic の `skill-creator`](https://github.com/anthropics/skills/tree/main/skills/skill-creator) などである。見当たらなければ、エージェントがどれを使うかを聞く。
 
 1. [`/create-skill-evals`](skills/create-skill-evals/SKILL.md) を1回実行する。エージェントがリポジトリのスキルを調べ、課題と判定を `evals/` に作り、`AGENTS.md` に1行を足す。
-2. あとは、スキルの動きが変わる変更をするたびに、エージェントが変更前と比べ、`良くなった`、`差があるとは言えない`、`悪くなった` のどれかを `evals/results/` に残す。
-3. スキルが増えたり、評価用のスキルを替えたりしたら、[`/maintain-skill-evals`](skills/maintain-skill-evals/SKILL.md) を実行する。点検だけで、変更前との比較はしない。
+2. あとは、スキルの動きが変わる変更をするたびに、エージェントが評価用のスキルで変更前と比べ、`良くなった`、`差があるとは言えない`、`悪くなった` のどれかを `evals/results/` に残す。
+3. スキルが増えたり、評価用のスキルを替えたりしたら、[`/maintain-skill-evals`](skills/maintain-skill-evals/SKILL.md) を実行する。`evals/` の点検だけで、スキルの評価はしない。
 
 評価用のスキルを替えるときは、`evals/README.md` の `いま使う評価役:` の1行と、その渡し方を変える。課題と判定はそのまま使える。
 
