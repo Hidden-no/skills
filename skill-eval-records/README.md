@@ -14,6 +14,8 @@ npx skills add Hidden-no/skills --skill skill-eval-records
 
 [`skill-eval-records.md`](skill-eval-records.md) の1行を、利用側の `AGENTS.md` に貼る。
 
+要らなくなったら、`evals/`、`AGENTS.md` の1行、入れたスキルを消す。記録をスキルのフォルダの中に置かないのは、`npx skills update` でフォルダごと入れ替わり、記録が消えるからである。
+
 スキルの本体は [`skills/skill-eval-records/SKILL.md`](skills/skill-eval-records/SKILL.md)。記録の形もここにある。
 
 ## なぜか
