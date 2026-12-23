@@ -29,4 +29,4 @@
 - [pr-format](pr-format.md): コミットと PR の形を判定する。
 - [pr-why](pr-why.md): 以前の判断を変える PR に、理由を書かせる。
 - [pr-media](pr-media.md): PR に画面を載せるスキルを作り、手入れする。
-- [skill-eval-records](skill-eval-records.md): スキルの評価に使う課題、判定、結果を残す `evals/` を作り、手入れする。
+- [skill-eval-records](skill-eval-records.md): スキルの評価の結果を、決まった形で `evals/` に残す。

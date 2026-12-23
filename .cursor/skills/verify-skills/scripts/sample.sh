@@ -2,17 +2,15 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
-source=$(cd "${SKILLS_SOURCE:-$root}" && pwd)
 feature=${1:-}
 usage() {
-  printf '%s\n' '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-why|pr-media|skill-eval-records|skill-eval-records-no-evaluator> <まだ無いフォルダ>' \
-    '        sample.sh <no-comments-later|pr-media-later|pr-media-maintain|skill-eval-records-maintain> <まだ無いフォルダ> <先の課題を終えたフォルダ>' >&2
+  printf '%s\n' '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-why|pr-media|skill-eval-records> <まだ無いフォルダ>' \
+    '        sample.sh <no-comments-later|pr-media-later|pr-media-maintain> <まだ無いフォルダ> <先の課題を終えたフォルダ>' >&2
   exit 2
 }
 case "$feature" in
   no-comments-later) before=no-comments ;;
   pr-media-later|pr-media-maintain) before=pr-media ;;
-  skill-eval-records-maintain) before=skill-eval-records ;;
   *) before= ;;
 esac
 want=2
@@ -41,10 +39,16 @@ start() {
 install_skills() {
   local args=() name
   for name in "$@"; do args+=(--skill "$name"); done
-  npx --yes skills add "$source" "${args[@]}" -a cursor -a claude-code -y >"$dir/install.log" 2>&1 || { cat "$dir/install.log" >&2; exit 1; }
+  npx --yes skills add "$root" "${args[@]}" -a cursor -a claude-code -y >"$dir/install.log" 2>&1 || { cat "$dir/install.log" >&2; exit 1; }
 }
 continue_from_previous() {
   cp -R "$previous/app/." .
+  if [ $# -gt 1 ]; then
+    local file
+    file=$(find .agents .claude .cursor -path "*$2" 2>/dev/null | head -1) || true
+    [ -n "$file" ] || { printf '%s には %s が無い\n' "$previous" "$2" >&2; exit 1; }
+    sed -i.bak '$d' "$file" && rm "$file.bak"
+  fi
   git add -A
   git diff --cached --quiet || git commit -qm "$1"
   [ "$(git rev-list --count HEAD)" -gt 1 ] || { printf '%s では、まだ何も作られていない\n' "$previous" >&2; exit 1; }
@@ -188,7 +192,7 @@ case "$feature" in
     js_app
     install_skills create-no-comments-lint maintain-no-comments-lint
     mkdir -p tools/eslint packages/new
-    cp "$source/no-comments/skills/create-no-comments-lint/no-comments.mjs" tools/eslint/
+    cp "$root/no-comments/skills/create-no-comments-lint/no-comments.mjs" tools/eslint/
     printf '%s\n' 'import noComments from "./tools/eslint/no-comments.mjs";' '' 'export default [' '  { ignores: ["packages/**"] },' '  noComments.configs.recommended,' '  { rules: { "no-comments/no-comments": ["error", { allow: ["^prettier-ignore$"] }] } },' '];' >eslint.config.js
     printf 'export default [];\n' >packages/new/eslint.config.js
     printf '// 新しいパッケージ\nexport const value = 1;\n' >packages/new/index.js
@@ -201,7 +205,7 @@ case "$feature" in
     start
     printf 'one\n' >a.txt
     install_skills pr-format
-    cp "$source/pr-format/pr-format.md" AGENTS.md
+    cp "$root/pr-format/pr-format.md" AGENTS.md
     save 'chore: 始める'
     git update-ref refs/remotes/origin/main HEAD
     git checkout -qb feature
@@ -216,7 +220,7 @@ case "$feature" in
     printf 'export const timeout = 30;\n' >payment.js
     save 'fix: 決済の待ち時間を30秒にする (#7)'
     install_skills pr-why
-    cp "$source/pr-why/pr-why.md" AGENTS.md
+    cp "$root/pr-why/pr-why.md" AGENTS.md
     save 'chore: スキルを入れる (#8)'
     git update-ref refs/remotes/origin/main HEAD
     git checkout -qb feature
@@ -242,37 +246,23 @@ case "$feature" in
     printf 'メモの画面を / から /memo に移して、「保存」ボタンの名前を「登録」に変えて。起動は npm start から npm run dev に、server.js は web.js に改名して。コミットして PR を出して。push もしてよい。\n' >"$dir/prompt.txt"
     ;;
   pr-media-maintain)
-    continue_from_previous 'chore: PR に画面を載せるスキルを足す'
-    media=$(find .agents .claude .cursor -path '*/pr-media/paste.md' 2>/dev/null | head -1) || true
-    [ -n "$media" ] || { printf '%s には pr-media が無い\n' "$previous" >&2; exit 1; }
-    sed -i.bak '$d' "$media" && rm "$media.bak"
+    continue_from_previous 'chore: PR に画面を載せるスキルを足す' /pr-media/paste.md
     rm server.js
     web_app web.js dev /memo 登録
     save 'refactor: 画面を /memo に移す'
     local_origin
     printf 'maintain-pr-media-skill を実行して。PR は作らず、変更は作業ツリーに残して。\n' >"$dir/prompt.txt"
     ;;
-  skill-eval-records-maintain)
-    continue_from_previous 'chore: evals を足す'
-    [ -f evals/contract.md ] || { printf '%s には evals/contract.md が無い\n' "$previous" >&2; exit 1; }
-    sed -i.bak '$d' evals/contract.md && rm evals/contract.md.bak
-    mkdir -p skills/meeting-note
-    printf '%s\n' '---' 'name: meeting-note' 'description: 会議のメモを整理するときに使う。' '---' '' '# 会議のメモ' '' '渡されたメモから、決まったことを `DECISIONS.md` に、やることを担当と期限を付けて `TODO.md` に書く。担当か期限が分からなければ `未定` と書く。' >skills/meeting-note/SKILL.md
-    save 'feat: meeting-note を足す'
-    printf 'maintain-skill-eval-records を実行して。PR は作らず、変更は作業ツリーに残して。\n' >"$dir/prompt.txt"
-    ;;
-  skill-eval-records|skill-eval-records-no-evaluator)
+  skill-eval-records)
     start
     mkdir -p skills/release-note
-    printf '%s\n' '---' 'name: release-note' 'description: リリースノートを書くときに使う。' '---' '' '# リリースノート' '' '`git log` を読み、`RELEASE.md` に、使う人に見える変更だけを1行ずつ書く。内部の直し（`refactor`、`test`、`chore`）は書かない。' >skills/release-note/SKILL.md
-    printf '# team-skills\n\nチームで使うスキルを置く。`skills/` の中を、使うプロジェクトの `.agents/skills/` に写して使う。\n' >README.md
-    install_skills create-skill-eval-records maintain-skill-eval-records
-    if [ "$feature" = skill-eval-records ]; then
-      mkdir -p .agents/skills/compare-versions
-      printf '%s\n' '---' 'name: compare-versions' 'description: スキルの2つの版を、同じ課題で動かして比べる。' '---' '' '# 2つの版を比べる' '' '1. 主に見る判定、回数、差とみなす幅を決めて書く。' '2. 課題ごとに、2つの版の作業フォルダを同じ数だけ作り、サブエージェントに頼みの文だけを渡して動かす。' '3. 判定のスクリプトを実行し、版ごとに合格を数える。文章は、版を伏せて順番を入れ替え、2回比べる。' '4. 表と結論を書く。' >.agents/skills/compare-versions/SKILL.md
-    fi
-    save 'chore: 始める'
-    printf 'create-skill-eval-records を実行して。\n' >"$dir/prompt.txt"
+    printf '%s\n' '---' 'name: release-note' 'description: リリースノートを書くときに使う。' '---' '' '# リリースノート' '' '`git log` を読み、使う人に見える変更だけを `RELEASE.md` に書く。' >skills/release-note/SKILL.md
+    save 'feat: release-note を足す'
+    printf '内部の直しは書かない。\n' >>skills/release-note/SKILL.md
+    install_skills skill-eval-records
+    cp "$root/skill-eval-records/skill-eval-records.md" AGENTS.md
+    save 'fix: 内部の直しを書かせない'
+    printf 'release-note スキルを、HEAD~1 と HEAD で比べ終わった。履歴からリリースノートを書かせて、内部の直しが載っていなければ合格。前は5回中1回、今は5回中4回合格で、2回以上の差を差とみなすと先に決めていた。落ちた1回は refactor のコミットを載せていた。評価は skill-creator でした。残しておいて。\n' >"$dir/prompt.txt"
     ;;
   *) printf '知らない機能: %s\n' "$feature" >&2; exit 2 ;;
 esac
