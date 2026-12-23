@@ -6,8 +6,9 @@
 
 - `create`: ESLint のある JavaScript と、linter の無い Python の両方で、コメントが落ちる。
 - `create-cleanup`: 残っていたコメントが、コードを壊さずに消える。回避策のコメントは、消したことと場所が使う人に伝わる。
-- `maintain`: 対象から漏れたパッケージと、使われていない許可を見つけて直す。
-- `eslint-rule`: `no-comments.mjs` が、ESLint 9 と 10 で動く。
+- `coverage`: 新しい言語や、自前の設定を持つ新しいパッケージを足すと、いつもの lint が落ちる。画像や JSON では落ちない。
+- `maintain`: 対象から漏れたパッケージと、使われていない許可を見つけて直す。対象の漏れの検査が無ければ足す。
+- `eslint-rule`: `no-comments.mjs` と `no-comments-coverage.mjs` が、ESLint 9 と 10 で動く。
 - `swiftlint-rule`: `swiftlint.yml` が、禁止と許可のサンプルを見分ける。
 
 ## How to get to it (user POV)
@@ -31,7 +32,7 @@ Preconditions:
 
 ## Gotchas
 
-- `judge.sh` は、一時的なファイルを `src/`、`tools/`、`packages/new/` に置いて `npm run lint` を実行する。lint を別のコマンドにつなぐと、落ちるはずのものが通る。
+- `judge.sh` は、一時的なファイルを `src/`、`tools/`、`packages/` に置いて `npm run lint` を実行する。lint を別のコマンドにつなぐと、落ちるはずのものが通る。
 - ルールの細かい判定（CSS、HTML、`--fix` の空白）は、`no-comments/` の `npm test` が見る。`no-comments.mjs` を変えたら、それも実行する。
 - `swiftlint-static` は、このルールを飛ばす。コメントが黙って通ったら、バイナリを疑う。
 - Swift のプロジェクトで lint を作る流れは、サンプルが無く、確かめていない。
