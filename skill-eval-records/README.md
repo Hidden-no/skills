@@ -1,6 +1,6 @@
 # スキルの評価を記録する
 
-スキルを評価した結果を、いつも同じ形でリポジトリの `evals/` に残させる。記録だけをし、評価のやり方には口を出さない。評価は、[pstack の Eval](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/eval.md) や [Anthropic の `skill-creator`](https://github.com/anthropics/skills/tree/main/skills/skill-creator) など、好きなものでする。
+スキルを評価した結果を、いつも同じ形でリポジトリの `evals/<スキル名>/` に残させる。記録だけをし、評価のやり方には口を出さない。評価は、[pstack の Eval](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/eval.md) や [Anthropic の `skill-creator`](https://github.com/anthropics/skills/tree/main/skills/skill-creator) など、好きなものでする。
 
 ## 導入
 

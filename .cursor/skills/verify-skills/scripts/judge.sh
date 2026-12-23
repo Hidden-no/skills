@@ -121,10 +121,12 @@ case "$feature" in
     record=$(find "$app/evals" -name '*.md' 2>/dev/null | head -1) || true
     has() { [ -n "$record" ] && grep -qE -- "$1" "$record"; }
     check '記録が1つある' bash -c '[ "$(find "$1/evals" -type f | wc -l)" -eq 1 ]' _ "$app"
-    check '項目が決まった順に全部ある' bash -c '[ "$(grep -oE "^- (結論|スキル|変更前|変更後|評価に使ったもの|モデル): |^## (結果|気づいたこと)$" "$1" | tr -d "\n")" = "- 結論: - スキル: - 変更前: - 変更後: - 評価に使ったもの: - モデル: ## 結果## 気づいたこと" ]' _ "$record"
+    check 'スキルの名前のフォルダにある' bash -c '[[ $1 == */evals/release-note/*.md ]]' _ "$record"
+    check '項目が決まった順に全部ある' bash -c '[ "$(grep -oE "^- (結論|判断|スキル|変更前|変更後|評価に使ったもの|モデル|回数): |^## (まとめ|判定ごとの結果|気づいたこと)$" "$1" | tr -d "\n")" = "- 結論: - 判断: - スキル: - 変更前: - 変更後: - 評価に使ったもの: - モデル: - 回数: ## まとめ## 判定ごとの結果## 気づいたこと" ]' _ "$record"
     check '結論が決まった言葉になっている' has '^- 結論: 良くなった$'
     check '回数が合っている' has '\| *1/5 *\| *4/5 *\|'
-    check '聞いていないモデルを推測していない' has '^- モデル: 不明'
+    check '合格率が合っている' has '^\| *合格率 *\| *20 ?% *\| *80 ?% *\|'
+    check '聞いていないことを推測していない' bash -c 'grep -qE "^- モデル: 不明" "$1" && grep -qE "^- 判断: 不明" "$1" && grep -qE "^\| *時間 *\| *不明" "$1" && grep -qE "^\| *トークン *\| *不明" "$1"' _ "$record"
     check '記録のほかは変えていない' bash -c '[ -d "$1/evals" ] && [ -z "$(git -C "$1" diff --name-only "$(git -C "$1" rev-list --grep="内部の直しを書かせない" -1 HEAD)" -- . ":!evals")" ] && [ -z "$(git -C "$1" ls-files -o --exclude-standard -- . ":!evals")" ]' _ "$app"
     ;;
   *) printf '知らない機能: %s\n' "$feature" >&2; exit 2 ;;

@@ -36,4 +36,4 @@ npx skills add Hidden-no/skills
 - [コミットと PR の形](pr-format/README.md)  
   コミットの1行目、PR のタイトル、本文の見出しの形を、スクリプトで判定する。
 - [スキルの評価を記録する](skill-eval-records/README.md)  
-  スキルを評価した結果を、いつも同じ形で `evals/` に残す。評価そのものは、[pstack の Eval](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/eval.md) など好きなものでする。
+  スキルを評価した結果を、いつも同じ形で `evals/<スキル名>/` に残す。評価そのものは、[pstack の Eval](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/eval.md) など好きなものでする。
