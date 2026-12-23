@@ -22,6 +22,7 @@ optional ffprobe 'pr-media のスキルを動かす確認に要る'
 
 for readme in "$root"/*/README.md; do
   dir=$(dirname "$readme")
+  [ "${dir##*/}" != evals ] || continue
   if ls "$dir"/skills/*/SKILL.md >/dev/null 2>&1; then
     printf 'ok %s\n' "${dir#"$root"/}"
   else

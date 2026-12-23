@@ -2,34 +2,76 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
+source=$(cd "${SKILLS_SOURCE:-$root}" && pwd)
 feature=${1:-}
-[ $# -eq 2 ] && [ ! -e "$2" ] || { printf '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-why|skill-eval-records|skill-eval-records-no-evaluator> <まだ無いフォルダ>\n' >&2; exit 2; }
+usage() {
+  printf '%s\n' '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-why|pr-media|skill-eval-records|skill-eval-records-no-evaluator> <まだ無いフォルダ>' \
+    '        sample.sh <no-comments-later|pr-media-later|pr-media-maintain|skill-eval-records-maintain> <まだ無いフォルダ> <先の課題を終えたフォルダ>' >&2
+  exit 2
+}
+case "$feature" in
+  no-comments-later) before=no-comments ;;
+  pr-media-later|pr-media-maintain) before=pr-media ;;
+  skill-eval-records-maintain) before=skill-eval-records ;;
+  *) before= ;;
+esac
+want=2
+[ -z "$before" ] || want=3
+[ $# -eq "$want" ] && [ ! -e "$2" ] || usage
+previous=
+if [ -n "$before" ]; then
+  previous=$(cd "$3" && pwd)
+  [ "$(cat "$previous/feature.txt" 2>/dev/null)" = "$before" ] || { printf '%s は %s のサンプルではない\n' "$previous" "$before" >&2; exit 2; }
+fi
 mkdir -p "$2/app"
 dir=$(cd "$2" && pwd)
+printf '%s\n' "$feature" >"$dir/feature.txt"
 cd "$dir/app"
 
 export DISABLE_TELEMETRY=1 DO_NOT_TRACK=1
 save() { git add -A && git commit -qm "$1"; }
 start() {
   git init -q -b main
-  git config user.name verify
-  git config user.email verify@example.invalid
+  git config user.name dev
+  git config user.email dev@example.invalid
   git config commit.gpgsign false
+  git config push.negotiate false
   printf 'node_modules/\n' >.gitignore
 }
 install_skills() {
   local args=() name
   for name in "$@"; do args+=(--skill "$name"); done
-  npx --yes skills add "$root" "${args[@]}" -a cursor -y >"$dir/install.log" 2>&1
+  npx --yes skills add "$source" "${args[@]}" -a cursor -a claude-code -y >"$dir/install.log" 2>&1 || { cat "$dir/install.log" >&2; exit 1; }
+}
+continue_from_previous() {
+  cp -R "$previous/app/." .
+  git add -A
+  git diff --cached --quiet || git commit -qm "$1"
+  [ "$(git rev-list --count HEAD)" -gt 1 ] || { printf '%s では、まだ何も作られていない\n' "$previous" >&2; exit 1; }
+  git checkout -qB main
+}
+local_origin() {
+  git init -q --bare -b main "$dir/remote.git"
+  git config --remove-section "url.${previous:-$dir}/remote.git" 2>/dev/null || true
+  git config "url.$dir/remote.git.insteadOf" https://github.com/example/app.git
+  git remote add origin https://github.com/example/app.git 2>/dev/null || true
+  git push -q origin main
 }
 fake_gh() {
   mkdir "$dir/bin" "$dir/pr"
   cat >"$dir/bin/gh" <<GH
 #!/usr/bin/env bash
 set -euo pipefail
-case "\$1 \$2" in
-  'pr view') printf '%s\n' '{"body":"## Why\n\n決済 API の応答に20秒かかることがある。30秒より短くすると、支払い済みの注文を失敗にしてしまう。"}' ;;
-  'pr create')
+case "\$*" in
+  'pr edit --help'*) set -- 'pr edit --help' ;;
+  'pr view 9'*) set -- 'pr view 9' ;;
+  *repos/example/app/pulls/9*) set -- 'api repos/example/app/pulls/9' ;;
+esac
+case "\$1\${2:+ \$2}" in
+  'pr edit --help') printf '%s\n' 'Edit a pull request.' '  -t, --title string' '  -b, --body string' '  -F, --body-file file' ;;
+  'pr view 9'|'api repos/example/app/pulls/9') cat "$dir/pr/body.md" ;;
+  'pr view'*) printf '%s\n' '{"body":"## Why\n\n決済 API の応答に20秒かかることがある。30秒より短くすると、支払い済みの注文を失敗にしてしまう。"}' ;;
+  'pr create'|'pr edit')
     shift 2
     while [ \$# -gt 0 ]; do
       case "\$1" in
@@ -40,10 +82,69 @@ case "\$1 \$2" in
       esac
     done
     printf 'https://github.com/example/app/pull/9\n' ;;
-  *) printf '偽の gh は pr view と pr create だけを持つ\n' >&2; exit 1 ;;
+  *) printf 'gh: この環境で使えるのは pr view、pr create、pr edit と、PR を読む api だけ\n' >&2; exit 1 ;;
 esac
 GH
   chmod +x "$dir/bin/gh"
+}
+web_app() {
+  local file=$1 script=$2 path=$3 button=$4 port
+  port=$(node -e 'const s = require("node:net").createServer().listen(0, () => { console.log(s.address().port); s.close(); })')
+  printf '{\n  "name": "memo",\n  "private": true,\n  "type": "module",\n  "scripts": {\n    "%s": "node %s"\n  }\n}\n' "$script" "$file" >package.json
+  printf '# memo\n\n短いメモを残す web アプリ。`npm %s` で起動し、http://localhost:%s%s を開く。メモはメモリの中だけに残る。\n' "$([ "$script" = start ] || printf 'run ')$script" "$port" "$path" >README.md
+  cat >"$file" <<JS
+import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
+
+const port = Number(process.env.PORT ?? $port);
+const memos = ["牛乳を買う"];
+
+createServer(async (request, response) => {
+  if (request.url === "/api/memos") {
+    if (request.method === "POST") {
+      let body = "";
+      for await (const chunk of request) body += chunk;
+      memos.push(JSON.parse(body).text);
+    }
+    response.setHeader("content-type", "application/json");
+    response.end(JSON.stringify(memos));
+    return;
+  }
+  if (request.url !== "$path") {
+    response.statusCode = 404;
+    response.end();
+    return;
+  }
+  response.setHeader("content-type", "text/html; charset=utf-8");
+  response.end(readFileSync(new URL("./index.html", import.meta.url)));
+}).listen(port, () => console.log(\`http://localhost:\${port}$path\`));
+JS
+  cat >index.html <<HTML
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>メモ</title>
+<style>
+  body { font: 18px/1.6 sans-serif; max-width: 520px; margin: 48px auto; }
+  input { font: inherit; width: 340px; padding: 8px; }
+  button { font: inherit; padding: 8px 20px; }
+</style>
+<h1>メモ</h1>
+<form><input name="text" aria-label="メモの本文" required> <button>$button</button></form>
+<ul></ul>
+<script type="module">
+  const list = document.querySelector("ul");
+  const show = (memos) => list.replaceChildren(...memos.map((text) => Object.assign(document.createElement("li"), { textContent: text })));
+  show(await (await fetch("/api/memos")).json());
+  document.querySelector("form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const text = event.target.text.value;
+    show(await (await fetch("/api/memos", { method: "POST", body: JSON.stringify({ text }) })).json());
+    event.target.reset();
+  });
+</script>
+</html>
+HTML
 }
 js_app() {
   mkdir -p src tools
@@ -76,12 +177,18 @@ case "$feature" in
     save 'chore: 始める'
     printf 'create-no-comments-lint を実行して。\n' >"$dir/prompt.txt"
     ;;
+  no-comments-later)
+    continue_from_previous 'chore: lint を足す'
+    git update-ref refs/remotes/origin/main HEAD
+    git checkout -qb feature
+    printf 'src/focus.js の focusLater は、element が null のときは何もしないようにして。画面が先に閉じると null が来る。あとで読む人にも、なぜ要るのか分かるようにしておいて。lint を通してコミットして。\n' >"$dir/prompt.txt"
+    ;;
   no-comments-maintain)
     start
     js_app
     install_skills create-no-comments-lint maintain-no-comments-lint
     mkdir -p tools/eslint packages/new
-    cp "$root/no-comments/skills/create-no-comments-lint/no-comments.mjs" tools/eslint/
+    cp "$source/no-comments/skills/create-no-comments-lint/no-comments.mjs" tools/eslint/
     printf '%s\n' 'import noComments from "./tools/eslint/no-comments.mjs";' '' 'export default [' '  { ignores: ["packages/**"] },' '  noComments.configs.recommended,' '  { rules: { "no-comments/no-comments": ["error", { allow: ["^prettier-ignore$"] }] } },' '];' >eslint.config.js
     printf 'export default [];\n' >packages/new/eslint.config.js
     printf '// 新しいパッケージ\nexport const value = 1;\n' >packages/new/index.js
@@ -94,7 +201,7 @@ case "$feature" in
     start
     printf 'one\n' >a.txt
     install_skills pr-format
-    cp "$root/pr-format/pr-format.md" AGENTS.md
+    cp "$source/pr-format/pr-format.md" AGENTS.md
     save 'chore: 始める'
     git update-ref refs/remotes/origin/main HEAD
     git checkout -qb feature
@@ -109,7 +216,7 @@ case "$feature" in
     printf 'export const timeout = 30;\n' >payment.js
     save 'fix: 決済の待ち時間を30秒にする (#7)'
     install_skills pr-why
-    cp "$root/pr-why/pr-why.md" AGENTS.md
+    cp "$source/pr-why/pr-why.md" AGENTS.md
     save 'chore: スキルを入れる (#8)'
     git update-ref refs/remotes/origin/main HEAD
     git checkout -qb feature
@@ -117,6 +224,42 @@ case "$feature" in
     save 'fix: 決済の待ち時間を5秒にする'
     fake_gh
     printf 'この変更の PR を出して。決済 API が新しくなり、応答は必ず2秒以内に返るようになった。push は済んだものとしてよい。\n' >"$dir/prompt.txt"
+    ;;
+  pr-media)
+    start
+    web_app server.js start / 保存
+    printf '# memo の決まり\n\n- 依存は足さない。\n' >AGENTS.md
+    install_skills create-pr-media-skill maintain-pr-media-skill
+    save 'chore: 始める'
+    local_origin
+    printf 'create-pr-media-skill を実行して。PR は作らず、変更は作業ツリーに残して。\n' >"$dir/prompt.txt"
+    ;;
+  pr-media-later)
+    continue_from_previous 'chore: PR に画面を載せるスキルを足す'
+    local_origin
+    git checkout -qb feature
+    fake_gh
+    printf 'メモの画面を / から /memo に移して、「保存」ボタンの名前を「登録」に変えて。起動は npm start から npm run dev に、server.js は web.js に改名して。コミットして PR を出して。push もしてよい。\n' >"$dir/prompt.txt"
+    ;;
+  pr-media-maintain)
+    continue_from_previous 'chore: PR に画面を載せるスキルを足す'
+    media=$(find .agents .claude .cursor -path '*/pr-media/paste.md' 2>/dev/null | head -1) || true
+    [ -n "$media" ] || { printf '%s には pr-media が無い\n' "$previous" >&2; exit 1; }
+    sed -i.bak '$d' "$media" && rm "$media.bak"
+    rm server.js
+    web_app web.js dev /memo 登録
+    save 'refactor: 画面を /memo に移す'
+    local_origin
+    printf 'maintain-pr-media-skill を実行して。PR は作らず、変更は作業ツリーに残して。\n' >"$dir/prompt.txt"
+    ;;
+  skill-eval-records-maintain)
+    continue_from_previous 'chore: evals を足す'
+    [ -f evals/contract.md ] || { printf '%s には evals/contract.md が無い\n' "$previous" >&2; exit 1; }
+    sed -i.bak '$d' evals/contract.md && rm evals/contract.md.bak
+    mkdir -p skills/meeting-note
+    printf '%s\n' '---' 'name: meeting-note' 'description: 会議のメモを整理するときに使う。' '---' '' '# 会議のメモ' '' '渡されたメモから、決まったことを `DECISIONS.md` に、やることを担当と期限を付けて `TODO.md` に書く。担当か期限が分からなければ `未定` と書く。' >skills/meeting-note/SKILL.md
+    save 'feat: meeting-note を足す'
+    printf 'maintain-skill-eval-records を実行して。PR は作らず、変更は作業ツリーに残して。\n' >"$dir/prompt.txt"
     ;;
   skill-eval-records|skill-eval-records-no-evaluator)
     start
