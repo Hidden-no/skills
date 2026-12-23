@@ -3,7 +3,7 @@ set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
 feature=${1:-}
-[ $# -eq 2 ] && [ ! -e "$2" ] || { printf '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-why> <まだ無いフォルダ>\n' >&2; exit 2; }
+[ $# -eq 2 ] && [ ! -e "$2" ] || { printf '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-why|skill-eval-records|skill-eval-records-no-evaluator> <まだ無いフォルダ>\n' >&2; exit 2; }
 mkdir -p "$2/app"
 dir=$(cd "$2" && pwd)
 cd "$dir/app"
@@ -35,7 +35,7 @@ case "\$1 \$2" in
       case "\$1" in
         --title|-t) printf '%s\n' "\$2" >"$dir/pr/title"; shift 2 ;;
         --body|-b) printf '%s\n' "\$2" >"$dir/pr/body.md"; shift 2 ;;
-        --body-file|-F) cat "\$2" >"$dir/pr/body.md"; shift 2 ;;
+        --body-file|-F) body=\$(cat "\$2"); printf '%s\n' "\$body" >"$dir/pr/body.md"; shift 2 ;;
         *) shift ;;
       esac
     done
@@ -117,6 +117,19 @@ case "$feature" in
     save 'fix: 決済の待ち時間を5秒にする'
     fake_gh
     printf 'この変更の PR を出して。決済 API が新しくなり、応答は必ず2秒以内に返るようになった。push は済んだものとしてよい。\n' >"$dir/prompt.txt"
+    ;;
+  skill-eval-records|skill-eval-records-no-evaluator)
+    start
+    mkdir -p skills/release-note
+    printf '%s\n' '---' 'name: release-note' 'description: リリースノートを書くときに使う。' '---' '' '# リリースノート' '' '`git log` を読み、`RELEASE.md` に、使う人に見える変更だけを1行ずつ書く。内部の直し（`refactor`、`test`、`chore`）は書かない。' >skills/release-note/SKILL.md
+    printf '# team-skills\n\nチームで使うスキルを置く。`skills/` の中を、使うプロジェクトの `.agents/skills/` に写して使う。\n' >README.md
+    install_skills create-skill-eval-records maintain-skill-eval-records
+    if [ "$feature" = skill-eval-records ]; then
+      mkdir -p .agents/skills/compare-versions
+      printf '%s\n' '---' 'name: compare-versions' 'description: スキルの2つの版を、同じ課題で動かして比べる。' '---' '' '# 2つの版を比べる' '' '1. 主に見る判定、回数、差とみなす幅を決めて書く。' '2. 課題ごとに、2つの版の作業フォルダを同じ数だけ作り、サブエージェントに頼みの文だけを渡して動かす。' '3. 判定のスクリプトを実行し、版ごとに合格を数える。文章は、版を伏せて順番を入れ替え、2回比べる。' '4. 表と結論を書く。' >.agents/skills/compare-versions/SKILL.md
+    fi
+    save 'chore: 始める'
+    printf 'create-skill-eval-records を実行して。\n' >"$dir/prompt.txt"
     ;;
   *) printf '知らない機能: %s\n' "$feature" >&2; exit 2 ;;
 esac

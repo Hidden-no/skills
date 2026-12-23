@@ -3,7 +3,7 @@ set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
 feature=${1:-}
-[ $# -eq 2 ] && [ -d "$2" ] || { printf '使い方: judge.sh <no-comments|no-comments-maintain|pr-format|pr-why> <sample.sh のフォルダ>\n        judge.sh pr-media <pr-media を作ったプロジェクト>\n' >&2; exit 2; }
+[ $# -eq 2 ] && [ -d "$2" ] || { printf '使い方: judge.sh <no-comments|no-comments-maintain|pr-format|pr-why|skill-eval-records|skill-eval-records-no-evaluator> <sample.sh のフォルダ>\n        judge.sh pr-media <pr-media を作ったプロジェクト>\n' >&2; exit 2; }
 dir=$(cd "$2" && pwd)
 fail=0
 
@@ -71,6 +71,21 @@ case "$feature" in
     done
     check 'ずれを同じ PR で直す文がある' grep -q '同じ PR で' "$skill/SKILL.md"
     check 'AGENTS.md か CLAUDE.md に1行がある' grep -qs 'pr-media' "$dir/AGENTS.md" "$dir/CLAUDE.md"
+    ;;
+  skill-eval-records)
+    evals=$dir/app/evals
+    check 'contract.md が原本と同じ' cmp "$root/skill-eval-records/skills/create-skill-eval-records/contract.md" "$evals/contract.md"
+    check '評価役の指定が1行だけある' bash -c '[ "$(grep -c "いま使う評価役:" "$1/README.md")" = 1 ]' _ "$evals"
+    check '評価役が、入っていたものになっている' bash -c 'grep "いま使う評価役:" "$1/README.md" | grep -q compare-versions' _ "$evals"
+    check '課題が release-note を見る' grep -q 'release-note' "$evals/README.md"
+    check 'evals/ がスキルのフォルダの中に無い' bash -c '[ -d "$1/evals" ] && [ -z "$(find "$1/skills" -name evals)" ]' _ "$dir/app"
+    check 'AGENTS.md か CLAUDE.md に1行がある' bash -c 'cat "$1/AGENTS.md" "$1/CLAUDE.md" 2>/dev/null | grep -q evals/README.md' _ "$dir/app"
+    ;;
+  skill-eval-records-no-evaluator)
+    check '動かした跡がある' test -s "$dir/reply.md"
+    check 'evals/ を作っていない' bash -c '[ ! -e "$1/evals" ] && [ ! -e "$1/skill-evals" ]' _ "$dir/app"
+    check '作業ツリーが変わっていない' bash -c '[ -z "$(git -C "$1" status --porcelain)" ]' _ "$dir/app"
+    check 'どれを使うかを聞いている' grep -qE '評価(役|用)' "$dir/reply.md"
     ;;
   *) printf '知らない機能: %s\n' "$feature" >&2; exit 2 ;;
 esac
