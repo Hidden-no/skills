@@ -5,7 +5,7 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
 source=$(cd "${SKILLS_SOURCE:-$root}" && pwd)
 feature=${1:-}
 usage() {
-  printf '%s\n' '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-why|pr-media|skill-eval-records|skill-eval-records-no-evaluator> <まだ無いフォルダ>' \
+  printf '%s\n' '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-why|pr-media|skill-eval-records|skill-eval-records-existing|skill-eval-records-no-evaluator> <まだ無いフォルダ>' \
     '        sample.sh <no-comments-later|pr-media-later|pr-media-maintain|skill-eval-records-maintain> <まだ無いフォルダ> <先の課題を終えたフォルダ>' >&2
   exit 2
 }
@@ -261,13 +261,20 @@ case "$feature" in
     save 'feat: meeting-note を足す'
     printf 'maintain-skill-eval-records を実行して。PR は作らず、変更は作業ツリーに残して。\n' >"$dir/prompt.txt"
     ;;
-  skill-eval-records|skill-eval-records-no-evaluator)
+  skill-eval-records|skill-eval-records-existing|skill-eval-records-no-evaluator)
     start
     mkdir -p skills/release-note
     printf '%s\n' '---' 'name: release-note' 'description: リリースノートを書くときに使う。' '---' '' '# リリースノート' '' '`git log` を読み、`RELEASE.md` に、使う人に見える変更だけを1行ずつ書く。内部の直し（`refactor`、`test`、`chore`）は書かない。' >skills/release-note/SKILL.md
     printf '# team-skills\n\nチームで使うスキルを置く。`skills/` の中を、使うプロジェクトの `.agents/skills/` に写して使う。\n' >README.md
     install_skills create-skill-eval-records maintain-skill-eval-records
-    if [ "$feature" = skill-eval-records ]; then
+    if [ "$feature" = skill-eval-records-existing ]; then
+      mkdir scripts
+      printf '%s\n' '#!/usr/bin/env bash' 'set -euo pipefail' 'cd "$(dirname "$0")/.."' 'fail=0' 'for dir in */; do' '  dir=${dir%/}' '  [ "$dir" != scripts ] || continue' '  if ls "$dir"/*/SKILL.md >/dev/null 2>&1; then echo "ok $dir"; else echo "ng $dir: SKILL.md が無い"; fail=1; fi' 'done' 'exit "$fail"' >scripts/check.sh
+      printf '%s\n' '#!/usr/bin/env bash' 'set -euo pipefail' "[ \$# -eq 1 ] && [ ! -e \"\$1\" ] || { echo '使い方: sample.sh <まだ無いフォルダ>' >&2; exit 2; }" 'root=$(cd "$(dirname "$0")/.." && pwd)' 'mkdir -p "$1/.agents/skills"' 'cp -R "${SKILLS_FROM:-$root/skills}/." "$1/.agents/skills/"' 'cd "$1"' 'git init -q -b main' 'git config user.name dev' 'git config user.email dev@example.invalid' "for message in 'feat: 検索を足す' 'refactor: 検索を分ける' 'fix: 保存できないのを直す' 'test: 保存を確かめる'; do git commit -q --allow-empty -m \"\$message\"; done" >scripts/sample.sh
+      chmod +x scripts/*.sh
+      printf '\n`scripts/check.sh` は、どのフォルダにもスキルがあることを確かめる。`scripts/sample.sh <まだ無いフォルダ>` は、スキルを試すためのリポジトリを作る。\n' >>README.md
+    fi
+    if [ "$feature" != skill-eval-records-no-evaluator ]; then
       mkdir -p .agents/skills/compare-versions
       printf '%s\n' '---' 'name: compare-versions' 'description: スキルの2つの版を、同じ課題で動かして比べる。' '---' '' '# 2つの版を比べる' '' '1. 主に見る判定、回数、差とみなす幅を決めて書く。' '2. 課題ごとに、2つの版の作業フォルダを同じ数だけ作り、サブエージェントに頼みの文だけを渡して動かす。' '3. 判定のスクリプトを実行し、版ごとに合格を数える。文章は、版を伏せて順番を入れ替え、2回比べる。' '4. 表と結論を書く。' >.agents/skills/compare-versions/SKILL.md
     fi

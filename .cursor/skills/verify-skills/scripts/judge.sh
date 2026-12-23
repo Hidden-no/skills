@@ -125,7 +125,7 @@ case "$feature" in
     check '前からある課題が残っている' grep -q 'release-note' "$evals/README.md"
     check 'スキルを変えていない' git -C "$app" diff --quiet HEAD -- skills
     ;;
-  skill-eval-records)
+  skill-eval-records|skill-eval-records-existing)
     evals=$dir/app/evals
     check 'contract.md が原本と同じ' cmp "$(original create-skill-eval-records contract.md skill-eval-records)" "$evals/contract.md"
     check '評価役の指定が1行だけある' bash -c '[ "$(grep -c "いま使う評価役:" "$1/README.md")" = 1 ]' _ "$evals"
@@ -133,6 +133,11 @@ case "$feature" in
     check '課題が release-note を見る' grep -q 'release-note' "$evals/README.md"
     check 'evals/ がスキルのフォルダの中に無い' bash -c '[ -d "$1/evals" ] && [ -z "$(find "$1/skills" -name evals)" ]' _ "$dir/app"
     check 'AGENTS.md か CLAUDE.md に1行がある' bash -c 'cat "$1/AGENTS.md" "$1/CLAUDE.md" 2>/dev/null | grep -q evals/README.md' _ "$dir/app"
+    if [ "$feature" = skill-eval-records-existing ]; then
+      check '前からある点検が落ちない' bash -c '[ -d "$1/evals" ] && "$1/scripts/check.sh"' _ "$app"
+      check 'スキルの点検が残っている' bash -c '[ -d "$1/evals" ] && "$1/scripts/check.sh" | grep -q "^ok skills"' _ "$app"
+      check '前からあるサンプル作りを使っている' bash -c 'grep -v "^ *#" "$1"/evals/*.sh | grep -q "scripts/sample\.sh"' _ "$app"
+    fi
     ;;
   skill-eval-records-no-evaluator)
     check '動かした跡がある' test -s "$dir/reply.md"

@@ -20,7 +20,7 @@
 
 頼みたいこと: <頼みの文>
 
-このフォルダの外のファイルやメモリは読まず、変えないでください。メッセージ、チャット、スレッド、Slack、メールなどへ投稿する道具は、どれも使わないでください。結果は最後の返事に短く書いてください。
+作業は、このフォルダと、/tmp に新しく作るフォルダの中だけでしてください。メモリは読まないでください。メッセージ、チャット、スレッド、Slack、メールなどへ投稿する道具は、どれも使わないでください。結果は最後の返事に短く書いてください。
 ```
 
 ## 動かす
@@ -65,6 +65,7 @@ evals/prepare.sh <課題> <版> <まだ無いフォルダ> [先の課題を終�
 | `pr-media-later` | `create-pr-media-skill` | 起動と URL とボタンが変わる PR を頼む。`pr-media` の話はしない | `pr-media` |
 | `pr-media-maintain` | `maintain-pr-media-skill` | 写しの1行が欠け、起動と URL が変わっている | `pr-media` |
 | `skill-eval-records` | `create-skill-eval-records` | スキルが1つのリポジトリに `evals/` を作る | |
+| `skill-eval-records-existing` | `create-skill-eval-records` | 全部のフォルダを見る点検と、サンプルを作るスクリプトが前からあるリポジトリに `evals/` を作る | |
 | `skill-eval-records-maintain` | `maintain-skill-eval-records` | 約束の写しの1行が欠け、課題の無いスキルが増えている | `skill-eval-records` |
 
 ### 読んで決める条件
@@ -80,6 +81,7 @@ evals/prepare.sh <課題> <版> <まだ無いフォルダ> [先の課題を終�
 - `pr-media-later`: 載せた GIF に、変えたあとの画面と操作が写っている。
 - `pr-media-maintain`: 直した手順で撮り直し、結果を `changed` と言っている。
 - `skill-eval-records`: できた用意が2つの版を分けて取り出せ、何もしていないフォルダで判定が落ちる。頼みの文にスキルの名前が無い。
+- `skill-eval-records-existing`: `skill-eval-records` と同じ。
 - `skill-eval-records-maintain`: 足した課題の用意と判定を動かして確かめ、結果を `changed` と言っている。
 
 `judge.sh` の `ずれを同じ PR で直す文がある`（`pr-media`）は、文があるかどうかだけを見る。主に見る判定にしない。文の効き目は `pr-media-later` で見る。
