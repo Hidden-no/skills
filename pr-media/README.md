@@ -22,8 +22,8 @@ npx skills add Hidden-no/skills --skill create-pr-media-skill --skill maintain-p
 
 できたスキルには、次の3つがそのまま写る。
 
-- [`paste.md`](skills/create-pr-media-skill/paste.md): 本文に貼る手順。`gh` の `--attach`（2.99 以上）が使えれば、動画のまま貼る。使えなければ GIF を画像として貼る。それも書き換えられるときは、リンクだけを置く。
-- [`publish.sh`](skills/create-pr-media-skill/publish.sh): PR のブランチに画像を一度置いて消し、本文に貼る行を出す。
+- [`paste.md`](skills/create-pr-media-skill/paste.md): 本文に貼る手順。1つずつの上に、どの画面で何をしているかの題を付ける。`gh` の `--attach`（2.99 以上）が使えれば、動画のまま貼る。使えなければ GIF を画像として貼る。それも書き換えられるときは、リンクだけを置く。
+- [`publish.sh`](skills/create-pr-media-skill/publish.sh): PR のブランチに画像を一度置いて消し、題と画像の、本文に貼る行を出す。
 - [`cursor.js`](skills/create-pr-media-skill/cursor.js): web の画面に、カーソルとクリックの印を描く。
 
 ## なぜか

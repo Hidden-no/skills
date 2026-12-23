@@ -39,15 +39,21 @@ before=$(git status --porcelain)
 tree=$(git rev-parse 'HEAD^{tree}')
 
 if "$skill/publish.sh" x "$work/none.png" 2>/dev/null; then ng '無いファイルで通った'; fi
+if "$skill/publish.sh" x "$work/flow.gif=保存するまで" "$work/after.png" 2>/dev/null; then ng '題が無くても通った'; fi
+if "$skill/publish.sh" x "$work/after.png= " 2>/dev/null; then ng '空の題で通った'; fi
 same '失敗したら push しない' "$(git ls-remote origin refs/heads/feature)" ''
 
 mkdir sub
-body=$(cd sub && "$skill/publish.sh" '保存' "$work/flow.gif=保存するまで" "$work/after.png" 2>"$work/push.log") || { cat "$work/push.log" >&2; ng 'publish.sh が失敗した'; }
+body=$(cd sub && "$skill/publish.sh" '保存' "$work/flow.gif=保存するまで" "$work/after.png=変更後: [設定] 画面" 2>"$work/push.log") || { cat "$work/push.log" >&2; ng 'publish.sh が失敗した'; }
 sha=$(git rev-parse HEAD^)
 base=https://github.com/example/app
-same '本文に貼る行は画像のあるコミットを指す' "$body" "![保存するまで]($base/raw/$sha/.github/pr-media/01.gif)
+same '本文に貼る行は、題と、コミットを指す画像' "$body" "#### 保存するまで
 
-![]($base/raw/$sha/.github/pr-media/02.png)
+![保存するまで]($base/raw/$sha/.github/pr-media/01.gif)
+
+#### 変更後: [設定] 画面
+
+![変更後: 設定 画面]($base/raw/$sha/.github/pr-media/02.png)
 
 [保存]($base/blob/$sha/.github/pr-media/README.md)"
 same 'push した' "$(git ls-remote origin refs/heads/feature | cut -f1)" "$(git rev-parse HEAD)"

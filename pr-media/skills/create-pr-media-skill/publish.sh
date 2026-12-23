@@ -6,7 +6,7 @@ die() {
   exit 1
 }
 
-[ $# -ge 2 ] || die '使い方: publish.sh <題> <画像か GIF>[=<説明>]...'
+[ $# -ge 2 ] || die '使い方: publish.sh <全体の題> <画像か GIF>=<題>...'
 title=$1
 shift
 
@@ -43,6 +43,7 @@ for arg in "$@"; do
     caption=${arg#*=}
   fi
   [ -f "$file" ] || die "ファイルが無い: $file"
+  [[ $caption == *[![:space:]]* ]] || die "題が無い: $file（<ファイル>=<どの画面で何をしているか> と書く）"
   ext=$(printf '%s' "${file##*.}" | tr '[:upper:]' '[:lower:]')
   case "$ext" in
     png | jpg | jpeg | gif | webp) ;;
@@ -51,10 +52,10 @@ for arg in "$@"; do
   n=$((n + 1))
   name=$(printf '%02d.%s' "$n" "$ext")
   put "$file" "$name"
-  [ -z "$caption" ] || printf '\n## %s\n' "$caption" >>"$work/README.md"
+  printf '\n## %s\n' "$caption" >>"$work/README.md"
   alt=$(printf '%s' "$caption" | tr -d '[]')
   printf '\n![%s](%s)\n' "$alt" "$name" >>"$work/README.md"
-  shots+=("$alt" "$name")
+  shots+=("$caption" "$alt" "$name")
 done
 put "$work/README.md" README.md
 
@@ -64,5 +65,5 @@ unset GIT_INDEX_FILE
 
 git push origin "$removed:refs/heads/$branch" >&2
 git update-ref "refs/heads/$branch" "$removed" "$head"
-printf '![%s](https://github.com/'"$slug/raw/$added/$dir"'/%s)\n\n' "${shots[@]}"
+printf '#### %s\n\n![%s](https://github.com/'"$slug/raw/$added/$dir"'/%s)\n\n' "${shots[@]}"
 printf '[%s](https://github.com/%s/blob/%s/%s/README.md)\n' "$(printf '%s' "$title" | tr -d '[]')" "$slug" "$added" "$dir"
