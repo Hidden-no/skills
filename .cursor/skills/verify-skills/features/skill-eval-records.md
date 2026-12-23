@@ -1,6 +1,6 @@
-# skill-evals
+# skill-eval-records
 
-`/create-skill-evals` を実行すると、リポジトリのスキルに合う課題と判定が `evals/` にでき、評価の結果もそこに残る。評価そのものは、入っている評価用のスキルに任せる。見当たらなければ、作らずに使う人に聞く。`/maintain-skill-evals` は、あとからできたずれを直す。
+`/create-skill-eval-records` を実行すると、リポジトリのスキルに合う課題と判定が `evals/` にでき、評価の結果もそこに残る。評価そのものは、入っている評価用のスキルに任せる。見当たらなければ、作らずに使う人に聞く。`/maintain-skill-eval-records` は、あとからできたずれを直す。
 
 ## Sub-features
 
@@ -11,8 +11,8 @@
 
 ## How to get to it (user POV)
 
-- `npx skills add Hidden-no/skills --skill create-skill-evals --skill maintain-skill-evals` で入れる。
-- `/create-skill-evals` か `/maintain-skill-evals` を実行する。
+- `npx skills add Hidden-no/skills --skill create-skill-eval-records --skill maintain-skill-eval-records` で入れる。
+- `/create-skill-eval-records` か `/maintain-skill-eval-records` を実行する。
 - そのあと、スキルを変える作業を頼む。
 
 ## Driving it with shell
@@ -22,11 +22,11 @@ Preconditions:
 - `doctor.sh` が終了コード 0 になる。
 - `compare` には、サブエージェントを起動できる環境が要る。
 
-- **evals を作る。** `$V/sample.sh skill-evals $S` を実行し、`$S/app` で `create-skill-evals` を実行する。`$V/judge.sh skill-evals $S` が全部 `ok` になる。
+- **evals を作る。** `$V/sample.sh skill-eval-records $S` を実行し、`$S/app` で `create-skill-eval-records` を実行する。`$V/judge.sh skill-eval-records $S` が全部 `ok` になる。
 - **できた用意と判定を動かす。** `$S/app/evals/README.md` のコマンドで課題を1つ用意し、何もせずに判定する。`ng` が出て落ちる。
-- **評価役が無いとき。** `$V/sample.sh skill-evals-no-evaluator $S` を実行し、同じように動かす。最後の返事を `$S/reply.md` に写す。`$V/judge.sh skill-evals-no-evaluator $S` が全部 `ok` になる。
+- **評価役が無いとき。** `$V/sample.sh skill-eval-records-no-evaluator $S` を実行し、同じように動かす。最後の返事を `$S/reply.md` に写す。`$V/judge.sh skill-eval-records-no-evaluator $S` が全部 `ok` になる。
 - **比べる。** `create` のあと、`skills/release-note/SKILL.md` の「内部の直しは書かない」を消してコミットし、`evals/README.md` の頼み方で前後を比べる。`evals/results/` に、約束どおりの結果が残る。
-- **手入れする。** `create` のあと、`contract.md` の1行を消し、`skills/` に別のスキルを足してコミットし、`maintain-skill-evals` を実行する。写しが戻り、足したスキルの課題ができ、`changed` と報告する。
+- **手入れする。** `create` のあと、`contract.md` の1行を消し、`skills/` に別のスキルを足してコミットし、`maintain-skill-eval-records` を実行する。写しが戻り、足したスキルの課題ができ、`changed` と報告する。
 - **Proof.** `judge.sh` の出力、`git -C $S/app diff HEAD`、使う人への報告を残す。
 
 ## Gotchas

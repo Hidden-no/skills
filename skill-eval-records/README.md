@@ -11,16 +11,16 @@
 スキルとして入れる。
 
 ```sh
-npx skills add Hidden-no/skills --skill create-skill-evals --skill maintain-skill-evals
+npx skills add Hidden-no/skills --skill create-skill-eval-records --skill maintain-skill-eval-records
 ```
 
 全プロジェクトで使うなら `-g` を付ける。原本を直したあとは、`npx skills update` で届く。
 
 評価をするスキルは、別に要る。[pstack の Eval](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/eval.md) や [Anthropic の `skill-creator`](https://github.com/anthropics/skills/tree/main/skills/skill-creator) などである。見当たらなければ、エージェントがどれを使うかを聞く。
 
-1. [`/create-skill-evals`](skills/create-skill-evals/SKILL.md) を1回実行する。エージェントがリポジトリのスキルを調べ、課題と判定を `evals/` に作り、`AGENTS.md` に1行を足す。
+1. [`/create-skill-eval-records`](skills/create-skill-eval-records/SKILL.md) を1回実行する。エージェントがリポジトリのスキルを調べ、課題と判定を `evals/` に作り、`AGENTS.md` に1行を足す。
 2. あとは、スキルの動きが変わる変更をするたびに、エージェントが評価用のスキルで変更前と比べ、`良くなった`、`差があるとは言えない`、`悪くなった` のどれかを `evals/results/` に残す。
-3. スキルが増えたり、評価用のスキルを替えたりしたら、[`/maintain-skill-evals`](skills/maintain-skill-evals/SKILL.md) を実行する。`evals/` の点検だけで、スキルの評価はしない。
+3. スキルが増えたり、評価用のスキルを替えたりしたら、[`/maintain-skill-eval-records`](skills/maintain-skill-eval-records/SKILL.md) を実行する。`evals/` の点検だけで、スキルの評価はしない。
 
 評価用のスキルを替えるときは、`evals/README.md` の `いま使う評価役:` の1行と、その渡し方を変える。課題と判定はそのまま使える。
 
@@ -28,7 +28,7 @@ npx skills add Hidden-no/skills --skill create-skill-evals --skill maintain-skil
 
 できた `evals/` には、次の1つがそのまま写る。
 
-- [`contract.md`](skills/create-skill-evals/contract.md): 評価用のスキルに渡すもの、守らせること、返してもらうもの。
+- [`contract.md`](skills/create-skill-eval-records/contract.md): 評価用のスキルに渡すもの、守らせること、返してもらうもの。
 
 ## なぜか
 
