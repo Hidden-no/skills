@@ -19,9 +19,11 @@ optional swiftlint 'no-comments の Swift が未確認になる'
 optional swift 'Linux では swiftlint が SourceKit を読むのに要る'
 optional python3 'no-comments のスキルを動かす確認に要る'
 optional ffprobe 'pr-media のスキルを動かす確認に要る'
+optional ffmpeg 'pr-media のスキルを動かす確認に要る'
 
 for readme in "$root"/*/README.md; do
   dir=$(dirname "$readme")
+  [ "$dir" != "$root/evals" ] || continue
   if ls "$dir"/skills/*/SKILL.md >/dev/null 2>&1; then
     printf 'ok %s\n' "${dir#"$root"/}"
   else

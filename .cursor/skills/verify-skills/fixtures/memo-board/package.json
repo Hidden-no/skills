@@ -1,0 +1,2 @@
+{ "name": "memo-board", "private": true, "type": "module",
+  "scripts": { "start": "node server.js", "e2e": "node e2e/add-memo.cjs" } }

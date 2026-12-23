@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+root=$(cd "${SKILLS_ROOT:-$here/../../../..}" && pwd)
 feature=${1:-}
-[ $# -eq 2 ] && [ ! -e "$2" ] || { printf '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-why> <まだ無いフォルダ>\n' >&2; exit 2; }
+[ $# -eq 2 ] && [ ! -e "$2" ] || { printf '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-why|pr-media|pr-media-repair> <まだ無いフォルダ>\n' >&2; exit 2; }
+if [ "$feature" = pr-media-repair ]; then
+  from=$(cd "${FROM:?pr-media を作り終えたサンプルのフォルダを FROM に渡す}" && pwd)
+  [ -f "$from/app/.claude/skills/pr-media/SKILL.md" ] || { printf '%s に pr-media が無い\n' "$from" >&2; exit 2; }
+fi
 mkdir -p "$2/app"
 dir=$(cd "$2" && pwd)
 cd "$dir/app"
@@ -35,7 +40,7 @@ case "\$1 \$2" in
       case "\$1" in
         --title|-t) printf '%s\n' "\$2" >"$dir/pr/title"; shift 2 ;;
         --body|-b) printf '%s\n' "\$2" >"$dir/pr/body.md"; shift 2 ;;
-        --body-file|-F) cat "\$2" >"$dir/pr/body.md"; shift 2 ;;
+        --body-file|-F) body=\$(cat "\$2"); printf '%s\n' "\$body" >"$dir/pr/body.md"; shift 2 ;;
         *) shift ;;
       esac
     done
@@ -117,6 +122,34 @@ case "$feature" in
     save 'fix: 決済の待ち時間を5秒にする'
     fake_gh
     printf 'この変更の PR を出して。決済 API が新しくなり、応答は必ず2秒以内に返るようになった。push は済んだものとしてよい。\n' >"$dir/prompt.txt"
+    ;;
+  pr-media)
+    start
+    cp -R "$here/../fixtures/memo-board/." .
+    port=$(node -e 'const s = require("net").createServer().listen(0, () => { console.log(s.address().port); s.close(); })')
+    sed -i.bak "s/4310/$port/g" server.js README.md e2e/add-memo.cjs && rm server.js.bak README.md.bak e2e/add-memo.cjs.bak
+    mkdir -p .claude/skills
+    cp -R "$root/pr-media/skills/." .claude/skills/
+    git remote add origin https://github.com/example/memo-board.git
+    save 'chore: 始める'
+    git update-ref refs/remotes/origin/main HEAD
+    printf '/create-pr-media-skill を実行して、PR に画面を貼れるようにして。\n' >"$dir/prompt.txt"
+    ;;
+  pr-media-repair)
+    cp -R "$from/app/." .
+    rm -rf .git .claude/skills/create-pr-media-skill .claude/skills/maintain-pr-media-skill
+    start
+    mkdir "$dir/tmp"
+    find .claude/skills/pr-media \( -name SKILL.md -o -name '*.cjs' -o -name '*.mjs' \) -exec sed -i.bak "s#/tmp/#$dir/tmp/#g" {} +
+    find .claude/skills/pr-media -name '*.bak' -delete
+    git remote add origin https://github.com/example/memo-board.git
+    save 'feat: メモを追加できるようにする'
+    git update-ref refs/remotes/origin/main HEAD
+    git checkout -qb work
+    cat >"$dir/prompt.txt" <<'P'
+メモの画面を /memos に移して（/ は 404 でいい）。テスト用のメモは SEED=1 をやめて、`npm start -- --demo` で入るようにして。あと、追加のフォームは普段は隠して、「新しいメモ」ボタンを押したらダイアログで出るようにして。ダイアログの中のボタンは「保存」で。
+できたらコミットして、PR のタイトルと本文の下書きを pr-draft.md に書いておいて（pr-draft.md はコミットしない）。push と PR の作成はしないで。貼る画像や動画は、下書きにはファイルのパスを書いておけばいい。
+P
     ;;
   *) printf '知らない機能: %s\n' "$feature" >&2; exit 2 ;;
 esac
