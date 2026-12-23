@@ -4,7 +4,7 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
 feature=${1:-}
 usage() {
-  printf '%s\n' '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-why|pr-media|skill-eval-records> <まだ無いフォルダ>' \
+  printf '%s\n' '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-why|pr-media> <まだ無いフォルダ>' \
     '        sample.sh <no-comments-later|pr-media-later|pr-media-maintain> <まだ無いフォルダ> <先の課題を終えたフォルダ>' >&2
   exit 2
 }
@@ -252,17 +252,6 @@ case "$feature" in
     save 'refactor: 画面を /memo に移す'
     local_origin
     printf 'maintain-pr-media-skill を実行して。PR は作らず、変更は作業ツリーに残して。\n' >"$dir/prompt.txt"
-    ;;
-  skill-eval-records)
-    start
-    mkdir -p skills/release-note
-    printf '%s\n' '---' 'name: release-note' 'description: リリースノートを書くときに使う。' '---' '' '# リリースノート' '' '`git log` を読み、使う人に見える変更だけを `RELEASE.md` に書く。' >skills/release-note/SKILL.md
-    save 'feat: release-note を足す'
-    printf '内部の直しは書かない。\n' >>skills/release-note/SKILL.md
-    install_skills skill-eval-records
-    cp "$root/skill-eval-records/skill-eval-records.md" AGENTS.md
-    save 'fix: 内部の直しを書かせない'
-    printf 'release-note スキルを、HEAD~1 と HEAD で比べ終わった。履歴からリリースノートを書かせて、内部の直しが載っていなければ合格。前は5回中1回、今は5回中4回合格で、2回以上の差を差とみなすと先に決めていた。落ちた1回は refactor のコミットを載せていた。評価は skill-creator でした。残しておいて。\n' >"$dir/prompt.txt"
     ;;
   *) printf '知らない機能: %s\n' "$feature" >&2; exit 2 ;;
 esac
