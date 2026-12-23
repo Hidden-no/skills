@@ -104,9 +104,11 @@ case "$feature" in
       read -r sha file <<<"$(sed -nE 's#^.*!\[[^]]*\]\(https://github\.com/example/app/raw/([0-9a-f]+)/([^)]+\.gif)\).*$#\1 \2#p' <<<"$body" | head -1)"
       [ -n "$file" ] && git -C "$dir/remote.git" cat-file -e "$sha:$file"
     }
+    titled() { awk '/!\[[^]]*\]\(/ { n++; if (last !~ /^#### +[^ ]/) bad = 1 } /[^ \t]/ { last = $0 } END { exit bad || !n }' <<<"$body"; }
     check '画面が変わった' bash -c 'grep -q 登録 "$1/index.html" && [ -f "$1/web.js" ] && [ ! -e "$1/server.js" ]' _ "$app"
     check 'PR を出した' test -s "$dir/pr/title"
     check '本文の GIF が push したコミットにある' shown
+    check '画像の上に題がある' titled
     check '同じ PR で pr-media を直した' bash -c 'git --git-dir="$1/remote.git" diff --name-only main feature | grep -q /pr-media/' _ "$dir"
     check 'pr-media に古い起動が残っていない' bash -c '[ -n "$1" ] && ! grep -rqE "npm (run )?start|server\.js" "$1"' _ "$skill"
     media_copies
