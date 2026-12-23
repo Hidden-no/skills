@@ -24,6 +24,7 @@ Preconditions:
 
 - **evals を作る。** `$V/sample.sh skill-eval-records $S` を実行し、`$S/app` で `create-skill-eval-records` を実行する。`$V/judge.sh skill-eval-records $S` が全部 `ok` になる。
 - **できた用意と判定を動かす。** `$S/app/evals/README.md` のコマンドで課題を1つ用意し、何もせずに判定する。`ng` が出て落ちる。
+- **前からある道具があるとき。** `skill-eval-records-existing` で同じように動かす。前からある点検が落ちず、前からあるサンプル作りが使われる。
 - **評価役が無いとき。** `$V/sample.sh skill-eval-records-no-evaluator $S` を実行し、同じように動かす。最後の返事を `$S/reply.md` に写す。`$V/judge.sh skill-eval-records-no-evaluator $S` が全部 `ok` になる。
 - **比べる。** `create` のあと、`skills/release-note/SKILL.md` の「内部の直しは書かない」を消してコミットし、`evals/README.md` の頼み方で前後を比べる。`evals/results/` に、約束どおりの結果が残る。
 - **手入れする。** `create` のあと、`contract.md` の1行を消し、`skills/` に別のスキルを足してコミットし、`maintain-skill-eval-records` を実行する。写しが戻り、足したスキルの課題ができ、`changed` と報告する。

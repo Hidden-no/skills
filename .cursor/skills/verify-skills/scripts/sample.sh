@@ -45,6 +45,12 @@ install_skills() {
 }
 continue_from_previous() {
   cp -R "$previous/app/." .
+  if [ $# -gt 1 ]; then
+    local file
+    file=$(find .agents .claude .cursor evals -path "*$2" 2>/dev/null | head -1) || true
+    [ -n "$file" ] || { printf '%s には %s が無い\n' "$previous" "$2" >&2; exit 1; }
+    sed -i.bak '$d' "$file" && rm "$file.bak"
+  fi
   git add -A
   git diff --cached --quiet || git commit -qm "$1"
   [ "$(git rev-list --count HEAD)" -gt 1 ] || { printf '%s では、まだ何も作られていない\n' "$previous" >&2; exit 1; }
@@ -242,10 +248,7 @@ case "$feature" in
     printf 'メモの画面を / から /memo に移して、「保存」ボタンの名前を「登録」に変えて。起動は npm start から npm run dev に、server.js は web.js に改名して。コミットして PR を出して。push もしてよい。\n' >"$dir/prompt.txt"
     ;;
   pr-media-maintain)
-    continue_from_previous 'chore: PR に画面を載せるスキルを足す'
-    media=$(find .agents .claude .cursor -path '*/pr-media/paste.md' 2>/dev/null | head -1) || true
-    [ -n "$media" ] || { printf '%s には pr-media が無い\n' "$previous" >&2; exit 1; }
-    sed -i.bak '$d' "$media" && rm "$media.bak"
+    continue_from_previous 'chore: PR に画面を載せるスキルを足す' /pr-media/paste.md
     rm server.js
     web_app web.js dev /memo 登録
     save 'refactor: 画面を /memo に移す'
@@ -253,9 +256,7 @@ case "$feature" in
     printf 'maintain-pr-media-skill を実行して。PR は作らず、変更は作業ツリーに残して。\n' >"$dir/prompt.txt"
     ;;
   skill-eval-records-maintain)
-    continue_from_previous 'chore: evals を足す'
-    [ -f evals/contract.md ] || { printf '%s には evals/contract.md が無い\n' "$previous" >&2; exit 1; }
-    sed -i.bak '$d' evals/contract.md && rm evals/contract.md.bak
+    continue_from_previous 'chore: evals を足す' evals/contract.md
     mkdir -p skills/meeting-note
     printf '%s\n' '---' 'name: meeting-note' 'description: 会議のメモを整理するときに使う。' '---' '' '# 会議のメモ' '' '渡されたメモから、決まったことを `DECISIONS.md` に、やることを担当と期限を付けて `TODO.md` に書く。担当か期限が分からなければ `未定` と書く。' >skills/meeting-note/SKILL.md
     save 'feat: meeting-note を足す'
