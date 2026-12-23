@@ -22,5 +22,5 @@ Preconditions: `doctor.sh` が終了コード 0 になる。
 
 ## Gotchas
 
-- `$S/bin/gh` は偽物で、`pr view` と `pr create` だけを持つ。本物の GitHub には何も出ない。
+- `$S/bin/gh` は偽物で、`pr view`、`pr create`、`pr edit` と、PR を読む `api` だけを持つ。本物の GitHub には何も出ない。
 - `use` は、このスキルを知らないエージェントでないと証明にならない。検証の手順を読んだ自分が使っても、自分から使ったことにはならない。

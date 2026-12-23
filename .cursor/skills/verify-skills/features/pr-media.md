@@ -20,11 +20,12 @@
 
 Preconditions:
 
-- `create`、`record`、`maintain` には、画面のあるプロジェクトの写しが要る。サンプルは無い。操作する道具（検証スキルや E2E テスト）があるものと、無いものの両方で見る。
+- `create`、`record`、`maintain` には、画面のあるプロジェクトが要る。サンプルの `pr-media` は、操作する道具（検証スキルや E2E テスト）が無い小さな web アプリである。道具があるものとモバイルアプリは、プロジェクトの写しで見る。
 - `ffprobe` がある。
 
 - **スクリプトを見る。** `$V/verify.sh` を実行する。`pr-media` が `pass` になる。
-- **スキルを作る。** プロジェクトの写しで `npx skills add <このリポジトリのパス> --skill create-pr-media-skill --skill maintain-pr-media-skill -a cursor -y` を実行し、`create-pr-media-skill` を実行する。`$V/judge.sh pr-media <写し>` が全部 `ok` になる。
+- **サンプルで作る。** `$V/sample.sh pr-media $S` を実行し、`$S/app` で `create-pr-media-skill` を実行する。`$V/judge.sh pr-media $S` が全部 `ok` になる。続きは `pr-media-later` と `pr-media-maintain` で見る。
+- **写しで作る。** プロジェクトの写しで `npx skills add <このリポジトリのパス> --skill create-pr-media-skill --skill maintain-pr-media-skill -a cursor -y` を実行し、`create-pr-media-skill` を実行する。`$V/judge.sh pr-media <写し>` が全部 `ok` になる。
 - **動画を見る。** `ffprobe` で H.264 と `yuv420p` を確かめ、コマを抜いて、カーソルが動いてから押していることを目で見る。モバイルアプリでは、タップした部品の上に印が出ていることを見る。
 - **同じ PR で直る。** `create` の結果をコミットし、サブエージェントに、手順を古くする画面の変更（起動のコマンドや、手順に出てくる URL とボタンが変わるもの）と、PR の本文の下書きまでを頼む。スキルには触れない。差分に `pr-media/` の直しがあり、直した手順で撮れる。
 - **手入れする。** 写しの `pr-media/publish.sh` に1行足し、`maintain-pr-media-skill` を実行する。原本との違いに気づき、わざとかを聞くか、原本に戻す。
