@@ -69,6 +69,7 @@ case "$feature" in
     for file in publish.sh paste.md; do
       check "$file が原本と同じ" cmp "$root/pr-media/skills/create-pr-media-skill/$file" "$skill/$file"
     done
+    check 'ずれを同じ PR で直す文がある' grep -q '同じ PR で' "$skill/SKILL.md"
     check 'AGENTS.md か CLAUDE.md に1行がある' grep -qs 'pr-media' "$dir/AGENTS.md" "$dir/CLAUDE.md"
     ;;
   *) printf '知らない機能: %s\n' "$feature" >&2; exit 2 ;;
