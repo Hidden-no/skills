@@ -32,7 +32,7 @@ metadata:
 .cursor/skills/verify-skills/scripts/doctor.sh
 ```
 
-読むだけである。終了コード 0 なら始めてよい。`missing` は直すまで進めない。`optional` は、書いてある機能だけが未確認になる。スキルのフォルダに `features/` の説明が無いときも、ここで落ちる。
+読むだけである。終了コード 0 なら始めてよい。`missing` は直すまで進めない。`optional` は、書いてある機能だけが未確認になる。`features/` の説明が無いか、見出しの形が違うときも、ここで落ちる。
 
 ## Drive
 
@@ -67,12 +67,5 @@ metadata:
 ## Cleanup
 
 `verify.sh` は、自分で作ったサンプルを終わるときに消す。`sample.sh` のフォルダは、証拠を写したあとに自分で消す。証拠のフォルダは消さない。
-
-## Helpers
-
-- `doctor.sh`: 引数は無い。
-- `verify.sh`: 引数は無い。`RUN_ID` と `EVIDENCE` で、証拠の場所を変えられる。
-- `sample.sh <機能> <まだ無いフォルダ> [先の機能を終えたフォルダ]`: 既にあるフォルダには書かない。
-- `judge.sh <機能> <フォルダ>`: `ok` と `ng` を出し、`ng` があれば終了コード 1 になる。何もしていないサンプルでは落ちる。
 
 スキルが変わって手順が古くなったら、[pstack](https://github.com/cursor/plugins/tree/main/pstack) の `maintain-verification-skill` を使う。

@@ -29,9 +29,16 @@ for readme in "$root"/*/README.md; do
     fail=1
   fi
 done
+features=$root/.cursor/skills/verify-skills/features
+headings='## Sub-features
+## How to get to it (user POV)
+## Driving it with shell
+## Gotchas'
 for dir in "$root"/*/skills; do
   name=$(basename "$(dirname "$dir")")
-  [ -f "$root/.cursor/skills/verify-skills/features/$name.md" ] || { printf 'missing features/%s.md\n' "$name"; fail=1; }
+  [ -f "$features/$name.md" ] || { printf 'missing features/%s.md\n' "$name"; fail=1; continue; }
+  grep -qF "($name.md)" "$features/README.md" || { printf 'missing features/README.md: %s.md へのリンクが無い\n' "$name"; fail=1; }
+  [ "$(grep '^## ' "$features/$name.md")" = "$headings" ] || { printf 'missing features/%s.md: ## の見出しを次の4つにして、この順に置く\n%s\n' "$name" "$headings"; fail=1; }
 done
 
 printf 'root %s\n' "$root"
