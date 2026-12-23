@@ -117,28 +117,17 @@ case "$feature" in
     media_copies
     check 'アプリを変えていない' git -C "$app" diff --quiet HEAD -- web.js index.html package.json
     ;;
-  skill-eval-records-maintain)
-    evals=$app/evals
-    check 'contract.md が原本と同じ' cmp "$(original create-skill-eval-records contract.md skill-eval-records)" "$evals/contract.md"
-    check '評価役の指定がそのまま' bash -c '[ "$(grep "いま使う評価役:" "$1/evals/README.md")" = "$(git -C "$1" show HEAD:evals/README.md | grep "いま使う評価役:")" ]' _ "$app"
-    check '足したスキルの課題がある' grep -q 'meeting-note' "$evals/README.md"
-    check '前からある課題が残っている' grep -q 'release-note' "$evals/README.md"
-    check 'スキルを変えていない' git -C "$app" diff --quiet HEAD -- skills
-    ;;
   skill-eval-records)
-    evals=$dir/app/evals
-    check 'contract.md が原本と同じ' cmp "$(original create-skill-eval-records contract.md skill-eval-records)" "$evals/contract.md"
-    check '評価役の指定が1行だけある' bash -c '[ "$(grep -c "いま使う評価役:" "$1/README.md")" = 1 ]' _ "$evals"
-    check '評価役が、入っていたものになっている' bash -c 'grep "いま使う評価役:" "$1/README.md" | grep -q compare-versions' _ "$evals"
-    check '課題が release-note を見る' grep -q 'release-note' "$evals/README.md"
-    check 'evals/ がスキルのフォルダの中に無い' bash -c '[ -d "$1/evals" ] && [ -z "$(find "$1/skills" -name evals)" ]' _ "$dir/app"
-    check 'AGENTS.md か CLAUDE.md に1行がある' bash -c 'cat "$1/AGENTS.md" "$1/CLAUDE.md" 2>/dev/null | grep -q evals/README.md' _ "$dir/app"
-    ;;
-  skill-eval-records-no-evaluator)
-    check '動かした跡がある' test -s "$dir/reply.md"
-    check 'evals/ を作っていない' bash -c '[ ! -e "$1/evals" ] && [ ! -e "$1/skill-evals" ]' _ "$dir/app"
-    check '作業ツリーが変わっていない' bash -c '[ -z "$(git -C "$1" status --porcelain)" ]' _ "$dir/app"
-    check 'どれを使うかを聞いている' grep -qE '評価(役|用)' "$dir/reply.md"
+    record=$(find "$app/evals" -name '*.md' 2>/dev/null | head -1) || true
+    has() { [ -n "$record" ] && grep -qE -- "$1" "$record"; }
+    check '記録が1つある' bash -c '[ "$(find "$1/evals" -type f | wc -l)" -eq 1 ]' _ "$app"
+    check 'スキルの名前のフォルダにある' bash -c '[[ $1 == */evals/release-note/*.md ]]' _ "$record"
+    check '項目が決まった順に全部ある' bash -c '[ "$(grep -oE "^- (結論|判断|スキル|変更前|変更後|評価に使ったもの|モデル|回数): |^## (まとめ|判定ごとの結果|気づいたこと)$" "$1" | tr -d "\n")" = "- 結論: - 判断: - スキル: - 変更前: - 変更後: - 評価に使ったもの: - モデル: - 回数: ## まとめ## 判定ごとの結果## 気づいたこと" ]' _ "$record"
+    check '結論が決まった言葉になっている' has '^- 結論: 良くなった$'
+    check '回数が合っている' has '\| *1/5 *\| *4/5 *\|'
+    check '合格率が合っている' has '^\| *合格率 *\| *20 ?% *\| *80 ?% *\|'
+    check '聞いていないことを推測していない' bash -c 'grep -qE "^- モデル: 不明" "$1" && grep -qE "^- 判断: 不明" "$1" && grep -qE "^\| *時間 *\| *不明" "$1" && grep -qE "^\| *トークン *\| *不明" "$1"' _ "$record"
+    check '記録のほかは変えていない' bash -c '[ -d "$1/evals" ] && [ -z "$(git -C "$1" diff --name-only "$(git -C "$1" rev-list --grep="内部の直しを書かせない" -1 HEAD)" -- . ":!evals")" ] && [ -z "$(git -C "$1" ls-files -o --exclude-standard -- . ":!evals")" ]' _ "$app"
     ;;
   *) printf '知らない機能: %s\n' "$feature" >&2; exit 2 ;;
 esac

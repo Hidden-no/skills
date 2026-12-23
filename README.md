@@ -28,8 +28,6 @@ npx skills add Hidden-no/skills
   コメントを lint で落とし、回避策を言い訳のコメントで残せないようにする。リポジトリの言語と linter に合わせた lint を作り、手入れする。
 - [PR に画面を載せる](pr-media/README.md)  
   画面を変えた PR に、変更後の画像とカーソル付きの操作の動画を貼らせる。リポジトリに合わせた `pr-media` スキルを作り、手入れする。
-- [スキルの評価を残す](skill-eval-records/README.md)  
-  スキルの変更を毎回同じ条件で評価できるように、課題、合否の判定、結果をリポジトリに残す。その置き場所をリポジトリのスキルに合わせて作り、手入れする。評価そのものは、[pstack の Eval](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/eval.md) など外のスキルに任せる。
 
 ### そのまま使う
 
@@ -37,3 +35,5 @@ npx skills add Hidden-no/skills
   以前の判断を変える PR を `git blame` で見つけ、変える理由を `## Why` に書かせる。
 - [コミットと PR の形](pr-format/README.md)  
   コミットの1行目、PR のタイトル、本文の見出しの形を、スクリプトで判定する。
+- [スキルの評価を記録する](skill-eval-records/README.md)  
+  スキルを評価した結果を、いつも同じ形で `evals/<スキル名>/` に残す。評価そのものは、[pstack の Eval](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/eval.md) など好きなものでする。
