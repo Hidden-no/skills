@@ -19,10 +19,6 @@
 - `verify.sh` の `skip` は、未確認として理由と一緒に書く。
 - 作る人と確かめる人が同じエージェントなら、そう書く。
 
-## Feature entry contract
-
-見出しのあとに、使う人から見た動きを1段落で書く。そのあとの H2 は、`Sub-features`、`How to get to it (user POV)`、`Driving it with shell`、`Gotchas` の4つを、この順に置く。
-
 ## Features
 
 - [no-comments](no-comments.md): コメントを禁止する lint を作り、手入れする。

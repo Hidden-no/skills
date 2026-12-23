@@ -5,13 +5,7 @@ description: コミットするとき、PR を出すとき、PR のタイトル�
 
 # コミットと PR の形
 
-コミットの1行目と PR のタイトルは、`type(scope): subject` の形にする。type は `feat`・`fix`・`perf`・`docs`・`refactor`・`test`・`chore` のどれかで、`(scope)` は省ける。
-
-PR の本文の `##` の見出しは、次の中から書くことがあるものだけを、この順に使う。`#` は使わない。`###` から下は自由である。
-
-`## Why`、`## What changed`、`## Scope`、`## Tradeoffs`、`## Blast Radius`、`## Verification`
-
-形は、このスキルのフォルダにある `check-format.sh` が判定する。リポジトリの中で実行し、終了コードが 0 になるまで直す。
+コミットの1行目、PR のタイトル、PR の本文の見出しの形は、このスキルのフォルダにある `check-format.sh` が判定する。合わなければ、使える形を出す。リポジトリの中で実行し、終了コードが 0 になるまで直す。
 
 push する前に、コミットを調べる。引数は PR の向き先にする（`origin/main`、`origin/develop` など）。
 
