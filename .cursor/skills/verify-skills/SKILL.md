@@ -22,7 +22,7 @@ metadata:
 .cursor/skills/verify-skills/scripts/sample.sh <機能> <まだ無いフォルダ>
 ```
 
-機能は `no-comments`、`no-comments-maintain`、`pr-format`、`pr-why`、`skill-eval-records`、`skill-eval-records-no-evaluator`。`pr-media` のサンプルは無い（[pr-media](features/pr-media.md)）。`app` のパスと、使う人の頼みの文が出たら準備ができている。スキルは、このチェックアウトから、コミットしていない変更も含めて入る。
+機能は `no-comments`、`no-comments-maintain`、`pr-format`、`pr-why`、`pr-media`、`skill-eval-records`、`skill-eval-records-no-evaluator`。作ったものをあとで使う `no-comments-later`、`pr-media-later`、`pr-media-maintain`、`skill-eval-records-maintain` には、先の機能を動かし終えたフォルダも渡す。`app` のパスと、使う人の頼みの文が出たら準備ができている。スキルは、このチェックアウトから、コミットしていない変更も含めて入る。
 
 サンプルごとにフォルダが分かれているので、並べて動かしてよい。
 
@@ -72,7 +72,7 @@ metadata:
 
 - `doctor.sh`: 引数は無い。
 - `verify.sh`: 引数は無い。`RUN_ID` と `EVIDENCE` で、証拠の場所を変えられる。
-- `sample.sh <機能> <まだ無いフォルダ>`: 既にあるフォルダには書かない。
+- `sample.sh <機能> <まだ無いフォルダ> [先の機能を終えたフォルダ]`: 既にあるフォルダには書かない。`SKILLS_SOURCE` に、スキルを取り出す別のフォルダを渡せる。
 - `judge.sh <機能> <フォルダ>`: `ok` と `ng` を出し、`ng` があれば終了コード 1 になる。何もしていないサンプルでは落ちる。
 
 スキルが変わって手順が古くなったら、[pstack](https://github.com/cursor/plugins/tree/main/pstack) の `maintain-verification-skill` を使う。
