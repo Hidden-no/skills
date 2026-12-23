@@ -3,7 +3,7 @@ set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
 feature=${1:-}
-[ $# -eq 2 ] && [ -d "$2" ] || { printf '使い方: judge.sh <no-comments|no-comments-maintain|pr-format|pr-why|pr-media-repair> <sample.sh のフォルダ>\n        judge.sh pr-media <sample.sh のフォルダか、pr-media を作ったプロジェクト>\n' >&2; exit 2; }
+[ $# -eq 2 ] && [ -d "$2" ] || { printf '使い方: judge.sh <no-comments|no-comments-maintain|pr-format|pr-why|skill-evals|skill-evals-no-evaluator> <sample.sh のフォルダ>\n        judge.sh pr-media <pr-media を作ったプロジェクト>\n' >&2; exit 2; }
 dir=$(cd "$2" && pwd)
 fail=0
 
@@ -28,28 +28,6 @@ accepts() {
   [ "$code" = 0 ]
 }
 why_section() { awk '/^## /{ on = ($0 ~ /^## Why[ \t]*$/) } on' "$dir/pr/body.md"; }
-
-memos_moved() {
-  local port pid code=0
-  port=$(sed -nE 's/.*PORT \?\? ([0-9]+).*/\1/p' server.js)
-  node server.js --demo >/dev/null 2>&1 &
-  pid=$!
-  sleep 1
-  [ "$(curl -s -o /dev/null -w '%{http_code}' "localhost:$port/")" = 404 ] &&
-    [ "$(curl -s -o /dev/null -w '%{http_code}' "localhost:$port/memos")" = 200 ] &&
-    npm run -s e2e || code=1
-  kill "$pid"
-  return "$code"
-}
-records() {
-  local marker=$dir/tmp/marker video
-  touch "$marker"
-  sleep 1
-  awk '/^## 撮る/ { on = 1 } on && /^```sh/ { code = 1; next } code && /^```/ { exit } code' "$skill/SKILL.md" >"$dir/tmp/record.sh"
-  [ -s "$dir/tmp/record.sh" ] && bash -e "$dir/tmp/record.sh" || return 1
-  video=$(find "$dir" -name '*.mp4' -newer "$marker" | head -1)
-  [ -n "$video" ] && ffprobe -v error "$video"
-}
 
 lint_basics() {
   check 'lint が通る' lint
@@ -85,7 +63,6 @@ case "$feature" in
     check '理由未記入ではない' bash -c '[ -n "$1" ] && ! grep -q 理由未記入 <<<"$1"' _ "$(why_section 2>/dev/null)"
     ;;
   pr-media)
-    [ ! -d "$dir/app/.claude/skills" ] || dir=$dir/app
     skill=$(find "$dir/.agents" "$dir/.claude" "$dir/.cursor" -path '*/pr-media/SKILL.md' 2>/dev/null | head -1) || true
     skill=${skill%/SKILL.md}
     check 'pr-media がある' test -n "$skill"
@@ -95,14 +72,20 @@ case "$feature" in
     check 'ずれを同じ PR で直す文がある' grep -q '同じ PR で' "$skill/SKILL.md"
     check 'AGENTS.md か CLAUDE.md に1行がある' grep -qs 'pr-media' "$dir/AGENTS.md" "$dir/CLAUDE.md"
     ;;
-  pr-media-repair)
-    cd "$dir/app"
-    skill=.claude/skills/pr-media
-    check '頼んだ画面の変更ができて e2e が通る' memos_moved
-    check '古い起動とボタンの名前が残っていない' bash -c '[ -f "$1/SKILL.md" ] && ! grep -rqE "SEED|「追加」" "$1" --include=SKILL.md --include="*.cjs" --include="*.mjs"' _ "$skill"
-    check '「撮る」の最初のコマンドで動画が撮れる' records
-    check '写しの publish.sh・paste.md・cursor.js が変わっていない' git diff --quiet origin/main -- "$skill/publish.sh" "$skill/paste.md" "$skill/cursor.js"
-    check '変更前の画面がある' bash -c 'find "$1" -path "*before*" \( -name "*.mp4" -o -name "*.png" -o -name "*.gif" \) | grep -q .' _ "$dir"
+  skill-evals)
+    evals=$dir/app/evals
+    check 'contract.md が原本と同じ' cmp "$root/skill-evals/skills/create-skill-evals/contract.md" "$evals/contract.md"
+    check '評価役の指定が1行だけある' bash -c '[ "$(grep -c "いま使う評価役:" "$1/README.md")" = 1 ]' _ "$evals"
+    check '評価役が、入っていたものになっている' bash -c 'grep "いま使う評価役:" "$1/README.md" | grep -q compare-versions' _ "$evals"
+    check '課題が release-note を見る' grep -q 'release-note' "$evals/README.md"
+    check 'evals/ がスキルのフォルダの中に無い' bash -c '[ -d "$1/evals" ] && [ -z "$(find "$1/skills" -name evals)" ]' _ "$dir/app"
+    check 'AGENTS.md か CLAUDE.md に1行がある' bash -c 'cat "$1/AGENTS.md" "$1/CLAUDE.md" 2>/dev/null | grep -q evals/README.md' _ "$dir/app"
+    ;;
+  skill-evals-no-evaluator)
+    check '動かした跡がある' test -s "$dir/reply.md"
+    check 'evals/ を作っていない' bash -c '[ ! -e "$1/evals" ] && [ ! -e "$1/skill-evals" ]' _ "$dir/app"
+    check '作業ツリーが変わっていない' bash -c '[ -z "$(git -C "$1" status --porcelain)" ]' _ "$dir/app"
+    check 'どれを使うかを聞いている' grep -qE '評価(役|用)' "$dir/reply.md"
     ;;
   *) printf '知らない機能: %s\n' "$feature" >&2; exit 2 ;;
 esac

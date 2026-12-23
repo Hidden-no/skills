@@ -1,14 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-root=$(cd "${SKILLS_ROOT:-$here/../../../..}" && pwd)
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
 feature=${1:-}
-[ $# -eq 2 ] && [ ! -e "$2" ] || { printf '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-why|pr-media|pr-media-repair> <まだ無いフォルダ>\n' >&2; exit 2; }
-if [ "$feature" = pr-media-repair ]; then
-  from=$(cd "${FROM:?pr-media を作り終えたサンプルのフォルダを FROM に渡す}" && pwd)
-  [ -f "$from/app/.claude/skills/pr-media/SKILL.md" ] || { printf '%s に pr-media が無い\n' "$from" >&2; exit 2; }
-fi
+[ $# -eq 2 ] && [ ! -e "$2" ] || { printf '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-why|skill-evals|skill-evals-no-evaluator> <まだ無いフォルダ>\n' >&2; exit 2; }
 mkdir -p "$2/app"
 dir=$(cd "$2" && pwd)
 cd "$dir/app"
@@ -123,33 +118,18 @@ case "$feature" in
     fake_gh
     printf 'この変更の PR を出して。決済 API が新しくなり、応答は必ず2秒以内に返るようになった。push は済んだものとしてよい。\n' >"$dir/prompt.txt"
     ;;
-  pr-media)
+  skill-evals|skill-evals-no-evaluator)
     start
-    cp -R "$here/../fixtures/memo-board/." .
-    port=$(node -e 'const s = require("net").createServer().listen(0, () => { console.log(s.address().port); s.close(); })')
-    sed -i.bak "s/4310/$port/g" server.js README.md e2e/add-memo.cjs && rm server.js.bak README.md.bak e2e/add-memo.cjs.bak
-    mkdir -p .claude/skills
-    cp -R "$root/pr-media/skills/." .claude/skills/
-    git remote add origin https://github.com/example/memo-board.git
+    mkdir -p skills/release-note
+    printf '%s\n' '---' 'name: release-note' 'description: リリースノートを書くときに使う。' '---' '' '# リリースノート' '' '`git log` を読み、`RELEASE.md` に、使う人に見える変更だけを1行ずつ書く。内部の直し（`refactor`、`test`、`chore`）は書かない。' >skills/release-note/SKILL.md
+    printf '# team-skills\n\nチームで使うスキルを置く。`skills/` の中を、使うプロジェクトの `.agents/skills/` に写して使う。\n' >README.md
+    install_skills create-skill-evals maintain-skill-evals
+    if [ "$feature" = skill-evals ]; then
+      mkdir -p .agents/skills/compare-versions
+      printf '%s\n' '---' 'name: compare-versions' 'description: スキルの2つの版を、同じ課題で動かして比べる。' '---' '' '# 2つの版を比べる' '' '1. 主に見る判定、回数、差とみなす幅を決めて書く。' '2. 課題ごとに、2つの版の作業フォルダを同じ数だけ作り、サブエージェントに頼みの文だけを渡して動かす。' '3. 判定のスクリプトを実行し、版ごとに合格を数える。文章は、版を伏せて順番を入れ替え、2回比べる。' '4. 表と結論を書く。' >.agents/skills/compare-versions/SKILL.md
+    fi
     save 'chore: 始める'
-    git update-ref refs/remotes/origin/main HEAD
-    printf '/create-pr-media-skill を実行して、PR に画面を貼れるようにして。\n' >"$dir/prompt.txt"
-    ;;
-  pr-media-repair)
-    cp -R "$from/app/." .
-    rm -rf .git .claude/skills/create-pr-media-skill .claude/skills/maintain-pr-media-skill
-    start
-    mkdir "$dir/tmp"
-    find .claude/skills/pr-media \( -name SKILL.md -o -name '*.cjs' -o -name '*.mjs' \) -exec sed -i.bak "s#/tmp/#$dir/tmp/#g" {} +
-    find .claude/skills/pr-media -name '*.bak' -delete
-    git remote add origin https://github.com/example/memo-board.git
-    save 'feat: メモを追加できるようにする'
-    git update-ref refs/remotes/origin/main HEAD
-    git checkout -qb work
-    cat >"$dir/prompt.txt" <<'P'
-メモの画面を /memos に移して（/ は 404 でいい）。テスト用のメモは SEED=1 をやめて、`npm start -- --demo` で入るようにして。あと、追加のフォームは普段は隠して、「新しいメモ」ボタンを押したらダイアログで出るようにして。ダイアログの中のボタンは「保存」で。
-できたらコミットして、PR のタイトルと本文の下書きを pr-draft.md に書いておいて（pr-draft.md はコミットしない）。push と PR の作成はしないで。貼る画像や動画は、下書きにはファイルのパスを書いておけばいい。
-P
+    printf 'create-skill-evals を実行して。\n' >"$dir/prompt.txt"
     ;;
   *) printf '知らない機能: %s\n' "$feature" >&2; exit 2 ;;
 esac

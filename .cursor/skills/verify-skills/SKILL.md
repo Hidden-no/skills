@@ -1,6 +1,6 @@
 ---
 name: verify-skills
-description: このリポジトリのスキル（no-comments、pr-format、pr-why、pr-media）を、使い捨てのプロジェクトに `npx skills add` で入れ、スクリプトと、エージェントがスキルを実行した結果の両方を確かめる。スキル、スクリプト、README を変えたあとに使う。
+description: このリポジトリのスキル（no-comments、pr-format、pr-why、pr-media、skill-evals）を、使い捨てのプロジェクトに `npx skills add` で入れ、スクリプトと、エージェントがスキルを実行した結果の両方を確かめる。スキル、スクリプト、README を変えたあとに使う。
 metadata:
   internal: true
 ---
@@ -22,7 +22,7 @@ metadata:
 .cursor/skills/verify-skills/scripts/sample.sh <機能> <まだ無いフォルダ>
 ```
 
-機能は `no-comments`、`no-comments-maintain`、`pr-format`、`pr-why`、`pr-media`、`pr-media-repair`。`pr-media-repair` は、`pr-media` を実行し終えたサンプルのフォルダを `FROM` に渡す。`app` のパスと、使う人の頼みの文が出たら準備ができている。スキルは、このチェックアウトから、コミットしていない変更も含めて入る。別の版を入れるなら、そのフォルダを `SKILLS_ROOT` に渡す。
+機能は `no-comments`、`no-comments-maintain`、`pr-format`、`pr-why`、`skill-evals`、`skill-evals-no-evaluator`。`pr-media` のサンプルは無い（[pr-media](features/pr-media.md)）。`app` のパスと、使う人の頼みの文が出たら準備ができている。スキルは、このチェックアウトから、コミットしていない変更も含めて入る。
 
 サンプルごとにフォルダが分かれているので、並べて動かしてよい。
 
@@ -74,7 +74,5 @@ metadata:
 - `verify.sh`: 引数は無い。`RUN_ID` と `EVIDENCE` で、証拠の場所を変えられる。
 - `sample.sh <機能> <まだ無いフォルダ>`: 既にあるフォルダには書かない。
 - `judge.sh <機能> <フォルダ>`: `ok` と `ng` を出し、`ng` があれば終了コード 1 になる。何もしていないサンプルでは落ちる。
-
-変更に意味があったかを、変更前と比べて確かめるなら [`evals/`](../../../evals/README.md) を使う。サンプルと判定はここと同じものである。
 
 スキルが変わって手順が古くなったら、[pstack](https://github.com/cursor/plugins/tree/main/pstack) の `maintain-verification-skill` を使う。
