@@ -119,6 +119,19 @@ h1{font-size:clamp(19px,1.9vw,26px);line-height:1.35;margin:0;font-weight:700;wo
 .head{padding:14px 10px 4px;font-weight:700}
 .line{display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px;width:100%;padding:8px 10px;border-radius:8px;text-align:left;line-height:1.6;align-items:start}
 .line time{color:var(--strong);font-size:13px;line-height:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.text{display:flex;flex-direction:column;min-height:0;flex:1}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
+.pen{width:36px;height:36px;margin-top:4px;border-radius:10px;display:grid;place-items:center;color:var(--sub)}.pen svg{width:17px;height:17px}
+.pen:hover{background:var(--tint);color:var(--strong)}
+.mark{display:block;width:fit-content;margin-top:4px;padding:1px 8px;border-radius:6px;background:#fff3d6;color:#7a4d00;font-size:12px;font-weight:500}
+.wait{padding:12px 14px;border-top:1px solid var(--line);font-size:13.5px;line-height:1.6}
+.wait p{margin:0}.wait button{margin-top:8px;height:38px;padding:0 14px;border-radius:10px;background:var(--accent);color:#fff;font-weight:600}
+.head .pen{margin:-8px -10px 0 0}
+#fix label{display:block;margin:14px 0 0;font-size:13.5px;font-weight:600}
+#fix textarea{display:block;width:100%;margin-top:6px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;font-weight:400;resize:vertical}
+#fix p{margin:10px 0 0;font-size:13.5px;color:var(--sub);line-height:1.6}#fix p:empty{display:none}#fix .bad{color:#b3261e}
+.done{display:flex;gap:8px;margin-top:18px}.done button{height:42px;padding:0 16px;border-radius:10px;font-weight:600;font-size:14px}
+#save{background:var(--accent);color:#fff}#undo{border:1px solid var(--line)}
 dialog{border:0;border-radius:16px;padding:22px 24px;width:min(480px,calc(100vw - 32px));background:var(--card);color:var(--ink)}dialog::backdrop{background:#0b0f16a0}
 dialog h2{font-size:17px;margin:0 0 14px}
 .copy{display:flex;gap:8px}
@@ -163,9 +176,10 @@ dialog label{display:flex;gap:10px;align-items:center;margin:16px 0 0}dialog lab
   </div>
 </div></div>
 <div class="info"><p id="desc" hidden></p><small id="note"></small><button class="act" id="share"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/></svg>リンクを送る</button><a class="act" id="movie" href="movie.mp4" hidden><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></svg>動画を保存</a></div>
-<aside class="side"><div class="panel"><div class="tabs" role="tablist"><button role="tab" id="t-ch" aria-selected="true">目次</button><button role="tab" id="t-tx" aria-selected="false">文章で読む</button><button role="tab" id="t-ai" aria-selected="false" hidden>AIに質問</button></div><ol class="list" id="chapters"></ol><ol class="list" id="lines" hidden></ol><div class="ask" id="ask" hidden><div class="talk" id="talk" aria-live="polite"></div><form class="write" id="write"><input id="question" placeholder="例: 間違えたときは？" aria-label="AIに質問する" autocomplete="off" maxlength="500"><button id="send">聞く</button></form></div></div></aside>
+<aside class="side"><div class="panel"><div class="tabs" role="tablist"><button role="tab" id="t-ch" aria-selected="true">目次</button><button role="tab" id="t-tx" aria-selected="false">文章で読む</button><button role="tab" id="t-ai" aria-selected="false" hidden>AIに質問</button></div><ol class="list" id="chapters"></ol><div class="text" id="text" hidden><ol class="list" id="lines"></ol><div class="wait" id="wait" hidden><p></p><button id="request"></button></div></div><div class="ask" id="ask" hidden><div class="talk" id="talk" aria-live="polite"></div><form class="write" id="write"><input id="question" placeholder="例: 間違えたときは？" aria-label="AIに質問する" autocomplete="off" maxlength="500"><button id="send">聞く</button></form></div></div></aside>
 </div>
 <dialog id="sheet"><button class="close" id="shut" aria-label="閉じる">×</button><h2>リンクを送る</h2><div class="copy"><input id="url" readonly aria-label="リンク"><button id="copy">コピー</button></div><label><input type="checkbox" id="from"><span id="fromtext"></span></label></dialog>
+<dialog id="fix"><button class="close" id="quit" aria-label="閉じる">×</button><h2></h2><label><span id="kind"></span><textarea id="to" rows="4" maxlength="400"></textarea></label><label>作り直すときのメモ（読み方など、なくてもよい）<textarea id="memo" rows="2" maxlength="400" placeholder="例: 「行」は「ぎょう」と読む"></textarea></label><p id="was"></p><p>動画の声と字幕は、作り直すまで元の文のままです。</p><p class="bad" id="bad" role="alert"></p><div class="done"><button id="save">保存する</button><button id="undo">直しを取り消す</button></div></dialog>
 <script type="application/json" id="data">{{DATA}}</script>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -234,6 +248,8 @@ function swap(i, t) {
 }
 
 function thumb(s, k) { const w = make('span', null, 'thumb'), e = make('img'); e.alt = ''; e.loading = 'lazy'; e.src = s.stills[k]; w.append(e, make('i')); return w; }
+const spots = [];
+function editable(row, s, from, kind) { spots.push({ row, s, from, kind, text: row.querySelector('span:last-child') }); }
 const many = S.length > 8 || S.some((s) => s.group);
 $('chapters').classList.toggle('many', many);
 function shelf(i) {
@@ -254,13 +270,13 @@ S.forEach((s, i) => {
   else { const label = make('span'); label.append(make('strong', s.title), make('time', `${mmss(s.at)} から　${Math.round(s.duration)}秒`)); b.append(thumb(s, s.says.length - 1), label); }
   b.onclick = () => jump(i, 0);
   li.append(b); shelf(i).append(li);
-  $('lines').append(make('li', s.title, 'head'));
+  const head = make('li', null, 'head'); head.append(make('span', s.title)); editable(head, s, s.title, '項目の題'); $('lines').append(head);
   s.says.forEach((say, k) => {
     const row = make('li'), line = make('button', null, 'line');
     line.dataset.key = `${i}-${k}`;
     line.append(make('time', mmss(s.at + begin(s, k))), make('span', say));
     line.onclick = () => jump(i, k);
-    row.append(line); $('lines').append(row);
+    row.append(line); editable(row, s, say, '話す文'); $('lines').append(row);
   });
   const seg = make('i'); seg.append(make('u'), make('b'));
   seg.style.left = `calc(${s.at / total * 100}% + ${i ? 2 : 0}px)`;
@@ -332,7 +348,7 @@ function draw() {
 function follow() {
   for (const list of [$('lines'), $('chapters')]) {
     const row = list.querySelector('[aria-current=true]');
-    if (list.hidden || !row || list.scrollHeight <= list.clientHeight) continue;
+    if (!list.offsetParent || !row || list.scrollHeight <= list.clientHeight) continue;
     const at = row.getBoundingClientRect().top - list.getBoundingClientRect().top;
     if (list === $('chapters') && at > 50 && at < list.clientHeight - 50) continue;
     list.scrollTo({ top: list.scrollTop + at - list.clientHeight / 3, behavior: 'smooth' });
@@ -414,7 +430,7 @@ seek.onpointerleave = () => { if (drag == null) unhover(); };
 
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { $('pop').hidden = $('hits').hidden = true; document.documentElement.classList.remove('full'); return; }
-  if ($('sheet').open || e.altKey || e.metaKey || e.target.closest('input:not([type=range])')) return;
+  if ($('sheet').open || $('fix').open || e.altKey || e.metaKey || e.target.closest('input:not([type=range]),textarea')) return;
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (e.ctrlKey) { const by = { ArrowRight: 1, ArrowLeft: -1 }[key]; if (by) { e.preventDefault(); chapter(by); } return; }
   const inside = e.target.closest('.player') || e.target === document.body;
@@ -430,7 +446,7 @@ addEventListener('keydown', (e) => {
   e.preventDefault(); act(); wake();
 });
 
-const TABS = { ch: 'chapters', tx: 'lines', ai: 'ask' };
+const TABS = { ch: 'chapters', tx: 'text', ai: 'ask' };
 function tab(which) {
   for (const [k, id] of Object.entries(TABS)) { $('t-' + k).setAttribute('aria-selected', k === which); $(id).hidden = k !== which; }
   follow();
@@ -533,6 +549,71 @@ function search() {
 }
 $('find').oninput = $('find').onfocus = search;
 $('search').onsubmit = (e) => { e.preventDefault(); $('hits').querySelector('.toask,.hit')?.click(); $('find').blur(); };
+
+const hash = (t) => { let h = 2166136261; for (const c of new TextEncoder().encode(t)) h = Math.imul(h ^ c, 16777619); return (h >>> 0).toString(36); };
+let edits = null, spot = null;
+const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z"/></svg>';
+async function openEdits() {
+  const user = await window.claude?.use?.('user');
+  if (!(await user?.canEdit())) return;
+  const db = await window.claude.use('db');
+  if (!db) return;
+  for (const x of spots) {
+    x.doc = db.doc(`edits/${x.s.id}-${hash(x.kind + x.from)}`);
+    x.pen = make('button', null, 'pen');
+    x.pen.innerHTML = PEN; x.pen.title = '直す'; x.pen.setAttribute('aria-label', `${x.kind}「${x.from}」を直す`);
+    x.pen.onclick = () => fix(x);
+    x.pen.hidden = true;
+    x.row.classList.add('row'); x.row.append(x.pen);
+  }
+  const say = (t) => { $('wait').hidden = false; $('wait').firstElementChild.textContent = t; $('request').hidden = true; };
+  const slow = setTimeout(() => say('保存した直しを、まだ読み込めていません。'), 10000);
+  db.collection('edits').onSnapshot((snap) => {
+    if (snap.metadata.fromCache && !edits) return;
+    clearTimeout(slow);
+    edits = new Map(snap.docs.map((d) => [d.id, d.data()]));
+    showEdits();
+  }, () => { clearTimeout(slow); say('保存した直しを読み込めませんでした。ページを開き直してください。'); for (const x of spots) x.pen.hidden = true; });
+}
+const edited = (x) => { const e = edits?.get(x.doc.id); return e && e.from === x.from ? e : null; };
+function showEdits() {
+  let count = 0;
+  for (const x of spots) {
+    const e = edited(x);
+    x.pen.hidden = false;
+    x.text.textContent = e ? e.to : x.from;
+    if (e) { count++; x.text.append(make('small', '動画に入れる前の直し', 'mark')); }
+  }
+  $('wait').hidden = !count;
+  $('wait').firstElementChild.textContent = `直しが ${count} 件あります。見る人には、動画を作り直すまで元の文が出ます。`;
+  $('request').hidden = false; $('request').textContent = '作り直しを頼む文をコピー';
+}
+function fix(x) {
+  spot = x;
+  const e = edited(x);
+  $('fix').querySelector('h2').textContent = x.kind === '項目の題' ? '題を直す' : '文を直す';
+  $('kind').textContent = x.kind; $('to').value = e ? e.to : x.from; $('memo').value = e?.memo || '';
+  $('was').textContent = e ? `元の文: ${x.from}` : ''; $('undo').hidden = !e; $('bad').textContent = '';
+  $('fix').showModal();
+}
+async function send(act) {
+  $('save').disabled = $('undo').disabled = true; $('bad').textContent = '';
+  try { await act(); $('fix').close(); } catch { $('bad').textContent = '保存できませんでした。書いた文はそのまま残っています。少し待ってから、もう一度押してください。'; }
+  $('save').disabled = $('undo').disabled = false;
+}
+$('save').onclick = () => {
+  const to = $('to').value.trim().replace(/\s*\n\s*/g, ''), memo = $('memo').value.trim();
+  if (!to) { $('bad').textContent = '文が空です。文を消したいときは、元の文を残して、メモに「この文を消す」と書いてください。'; return; }
+  if (to === spot.from && !memo) { if (edited(spot)) send(() => spot.doc.delete()); else $('fix').close(); return; }
+  send(() => spot.doc.set({ section: spot.s.id, kind: spot.kind, from: spot.from, to, memo, at: new Date().toISOString() }));
+};
+$('undo').onclick = () => send(() => spot.doc.delete());
+$('quit').onclick = () => $('fix').close();
+$('request').onclick = async () => {
+  const text = `操作マニュアル「${data.title}」に保存された直しを台本に入れて、変わった項目の動画を作り直して。${data.url ? '\n' + data.url : ''}`;
+  try { await navigator.clipboard.writeText(text); $('request').textContent = 'コピーしました。Claude に貼ってください'; } catch { $('request').textContent = 'コピーできませんでした'; }
+};
+openEdits().catch(() => {});
 
 function link() { const k = stepAt(S[cur], pos()); $('url').value = location.href.split('#')[0] + ($('from').checked ? `#${S[cur].id}-${k + 1}` : ''); }
 $('share').onclick = () => { $('from').checked = false; $('fromtext').textContent = `いまの場面（${mmss(now())}）から始める`; link(); $('copy').textContent = 'コピー'; $('sheet').showModal(); };
