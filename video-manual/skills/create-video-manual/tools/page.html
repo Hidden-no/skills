@@ -606,9 +606,8 @@ $('find').oninput = $('find').onfocus = search;
 $('search').onsubmit = (e) => { e.preventDefault(); $('hits').querySelector('.toask,.hit')?.click(); $('find').blur(); };
 
 const SEEN = 'seen-' + data.title;
-let seen = store.get(SEEN, null), shelfOf = null;
-const early = new Set();
-const state = (s) => (!seen || seen[s.id] === s.file ? '' : seen[s.id] ? '更新' : 'NEW');
+let seen = store.get(SEEN, null) || Object.fromEntries(S.map((s) => [s.id, s.file]));
+const state = (s) => (seen[s.id] === s.file ? '' : seen[s.id] ? '更新' : 'NEW');
 function news() {
   const marks = S.map(state), count = (x) => marks.filter((m) => m === x).length, badge = (m, text = m) => make('span', text, m === '更新' ? 'new redo' : 'new');
   $('chapters').querySelectorAll('.new').forEach((e) => e.remove());
@@ -623,21 +622,12 @@ function news() {
 function remember(list) {
   for (const s of list) seen[s.id] = s.file;
   store.set(SEEN, seen);
-  shelfOf?.set({ seen }).catch(() => { shelfOf = null; });
   news();
 }
-function saw(s) { if (!seen) early.add(s); else if (state(s)) remember([s]); }
+function saw(s) { if (state(s)) remember([s]); }
 $('allseen').onclick = () => remember(S);
-async function openSeen() {
-  const user = await window.claude?.use?.('user'), id = await user?.id(), db = id && await window.claude.use('db');
-  const doc = db && db.doc(`data/users/${id}/seen`), snap = await doc?.get();
-  if (!snap || (!snap.exists && snap.metadata.fromCache)) return;
-  const kept = snap.exists ? snap.data().seen : null;
-  shelfOf = doc;
-  if (kept) seen = { ...seen, ...kept, ...Object.fromEntries(S.filter((s) => seen?.[s.id] === s.file).map((s) => [s.id, s.file])) };
-}
+store.set(SEEN, seen);
 news();
-openSeen().catch(() => {}).then(() => { const first = !seen; if (first) seen = {}; if (first || shelfOf || early.size) remember(first ? S : [...early]); else news(); });
 
 function link() { const k = stepAt(S[cur], pos()); $('url').value = location.href.split('#')[0] + ($('from').checked ? `#${S[cur].id}-${k + 1}` : ''); }
 $('share').onclick = () => { $('from').checked = false; $('fromtext').textContent = `いまの場面（${mmss(now())}）から始める`; link(); $('copy').textContent = 'コピー'; $('sheet').showModal(); };

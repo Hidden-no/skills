@@ -362,20 +362,15 @@ const tests = {
     assert.equal(await page.locator('summary .new').count(), 1);
     await page.screenshot({ path: path.join(shots, 'new-many.png') });
   },
-  '見た記録は、書ける人なら人ごとの場所に、書けない人ならブラウザに残る': async () => {
-    const shelf = (can) => `(() => {
-      window.claude = { use: async (name) => ({ user: { id: async () => 'u1' }, db: { doc: (p) => ({ get: async () => ({ exists: ${can}, metadata: { fromCache: false }, data: () => ({ seen: { add: 'videos/0.mp4', edit: 'videos/1.mp4', drop: 'videos/2.mp4' } }) }), set: async (d) => { if (!${can}) throw { code: 'invalid_argument' }; window.kept = [p, d]; } }) } })[name] || null };
-    })()`;
-    const member = await open({ route: '/later', before: shelf(true) });
-    await member.locator('.chapter .new').nth(1).waitFor();
-    await member.locator('#allseen').click();
-    const [where, what] = await member.evaluate(() => window.kept);
-    assert.equal(where, 'data/users/u1/seen');
-    assert.equal(what.seen.find, 'videos/0.mp4');
-    const guest = await open({ before: shelf(false) });
-    await guest.waitForTimeout(200);
-    const next = await open({ route: '/later', again: guest, before: shelf(false) });
-    await next.locator('.chapter .new').nth(1).waitFor();
+  '見た記録はブラウザにだけ残し、Artifact の機能は AI への質問のほかに使わない': async () => {
+    const before = () => { window.used = []; window.claude = { use: async (name) => { used.push(name); return null; } }; };
+    const first = await open({ before });
+    await first.waitForTimeout(200);
+    const page = await open({ route: '/later', again: first, before });
+    await page.locator('.chapter .new').nth(1).waitFor();
+    await page.locator('#allseen').click();
+    assert.deepEqual(await page.evaluate(() => used), ['sample']);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('manual-seen-メモの使い方')).find), 'videos/0.mp4');
   },
   'ブラウザに記録できなければ、印を付けない': async () => {
     const page = await open({ route: '/later', before: () => { Storage.prototype.setItem = Storage.prototype.getItem = () => { throw new Error('x'); }; } });
