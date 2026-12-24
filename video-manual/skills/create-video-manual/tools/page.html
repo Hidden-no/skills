@@ -219,32 +219,49 @@ function load(e, i) { e.section = i; e.src = ready.get(S[i].file) || S[i].file; 
 
 function swap(i, t) {
   if (fading) { fading.finish(); fading = null; }
-  const job = waiting = { t };
+  const job = waiting = { t }, next = back;
   v.pause();
-  if (back.section !== i) load(back, i);
+  if (next.section !== i || next.error) load(next, i);
   const live = () => waiting === job;
+  const calls = new AbortController(), on = (names, act) => { for (const name of names) next.addEventListener(name, act, { signal: calls.signal }); };
+  const plainly = () => {
+    if (!live()) return;
+    calls.abort(); waiting = null;
+    ready.set(S[i].file, S[i].file);
+    next.section = null; next.removeAttribute('src'); next.load();
+    load(v, i);
+    v.currentTime = t;
+    if (playing) start();
+    draw();
+  };
+  const timer = setTimeout(plainly, 3000);
   const reveal = () => {
     if (!live()) return;
-    waiting = null;
-    [v, back] = [back, v];
+    clearTimeout(timer); calls.abort(); waiting = null;
+    [v, back] = [next, v];
     v.style.zIndex = 1; back.style.zIndex = 0;
     const fade = fading = v.animate([{ opacity: 0 }, { opacity: 1 }], 160);
     fade.onfinish = () => { if (fading === fade) fading = null; };
+    if (playing && v.paused) start();
     draw();
   };
-  const drawn = () => {
-    if (!live()) return;
-    if (back.requestVideoFrameCallback) back.requestVideoFrameCallback(reveal);
+  let shown = false;
+  const look = () => {
+    if (!live() || shown || !next.readyState || next.seeking) return;
+    if (Math.abs(next.currentTime - t) > 0.02 && next.paused) { next.currentTime = t; return; }
+    if (playing && next.paused) next.play().catch(() => {});
+    if (next.readyState < 2) return;
+    shown = true;
+    if (next.requestVideoFrameCallback) next.requestVideoFrameCallback(reveal);
     setTimeout(reveal, 200);
-    if (playing) back.play().catch(() => { playing = false; reveal(); });
   };
-  const placed = () => {
-    if (!live()) return;
-    if (Math.abs(back.currentTime - t) < 0.02) return back.readyState > 1 ? drawn() : back.addEventListener('loadeddata', drawn, { once: true });
-    back.addEventListener('seeked', drawn, { once: true });
-    back.currentTime = t;
-  };
-  if (back.readyState) placed(); else back.addEventListener('loadedmetadata', placed, { once: true });
+  on(['loadedmetadata', 'loadeddata', 'canplay', 'seeked', 'playing'], look);
+  on(['error'], plainly);
+  look();
+}
+function start() {
+  const e = v;
+  e.play().catch((error) => { if (e === v && !waiting && error.name !== 'AbortError') { playing = false; draw(); } });
 }
 
 function thumb(s, k) { const w = make('span', null, 'thumb'), e = make('img'); e.alt = ''; e.loading = 'lazy'; e.src = s.stills[k]; w.append(e, make('i')); return w; }
@@ -297,8 +314,9 @@ function go(i, t, play) {
   cur = i;
   if (v.section !== i) { swap(i, t); draw(); return; }
   waiting = null;
+  if (v.error) load(v, i);
   v.currentTime = t;
-  if (play) v.play().catch(() => { playing = false; draw(); });
+  if (play) start();
   draw();
 }
 function jump(i, k) { go(i, begin(S[i], k), true); wake(); if (scrollY > 200 && innerWidth > 1015) scrollTo({ top: 0, behavior: 'smooth' }); }
@@ -396,7 +414,7 @@ $('gear').onclick = () => {
 };
 addEventListener('pointerdown', (e) => { if (!e.target.closest('#pop,#gear')) $('pop').hidden = true; if (!e.target.closest('#search')) $('hits').hidden = true; }, true);
 
-const surface = (e) => !e.target.closest('.under,.pop,button');
+const surface = (e) => !e.composedPath().some((x) => x.matches?.('.under,.pop,button'));
 let tapped = 0, touch = false, single;
 player.onpointerdown = (e) => { touch = e.pointerType === 'touch'; };
 player.onpointermove = (e) => { if (e.pointerType !== 'touch') wake(); };
