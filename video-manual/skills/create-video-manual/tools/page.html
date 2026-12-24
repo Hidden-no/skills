@@ -184,7 +184,8 @@ const ICON = {
 };
 const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
 const make = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
-const mmss = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+const two = (x) => String(Math.floor(x)).padStart(2, '0');
+const mmss = (t) => (t < 3600 ? `${Math.floor(t / 60)}` : `${Math.floor(t / 3600)}:${two(t % 3600 / 60)}`) + ':' + two(t % 60);
 const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('manual-' + k)) ?? d; } catch { return d; } }, set(k, x) { try { localStorage.setItem('manual-' + k, JSON.stringify(x)); } catch {} } };
 
@@ -198,9 +199,14 @@ const now = () => S[cur].at + pos();
 const over = () => cur === S.length - 1 && !waiting && v.ended;
 
 const ready = new Map();
+function tidy() {
+  const keep = new Set([v.src, back.src, ...[cur - 1, cur, cur + 1].map((i) => ready.get(S[i]?.file))]);
+  for (const [file, url] of ready) if (url.startsWith('blob:') && !keep.has(url)) { URL.revokeObjectURL(url); ready.delete(file); }
+}
 function prepare(i) {
   const s = S[i];
   if (!s) return;
+  tidy();
   if (location.protocol === 'file:' || ready.get(s.file)?.startsWith('blob:')) return park(i);
   if (ready.has(s.file)) return;
   ready.set(s.file, s.file);
@@ -285,11 +291,16 @@ S.forEach((s, i) => {
     line.onclick = () => jump(i, k);
     row.append(line); $('lines').append(row);
   });
-  const seg = make('i'); seg.append(make('u'), make('b'));
-  seg.style.left = `calc(${s.at / total * 100}% + ${i ? 2 : 0}px)`;
-  seg.style.width = `calc(${s.duration / total * 100}% - ${i ? 2 : 0}px)`;
-  seek.append(seg);
 });
+const FINE = 40;
+const chunks = (key) => S.reduce((all, s, i) => { const b = all.at(-1); if (b && b.key === key(s, i)) { b.last = i; b.duration += s.duration; } else all.push({ key: key(s, i), first: i, last: i, at: s.at, duration: s.duration }); return all; }, []);
+const BARS = [(s, i) => i, (s) => s.group, () => 0].map(chunks).find((list) => list.length <= FINE);
+for (const b of BARS) {
+  const seg = make('i'), gap = b.first ? 2 : 0; seg.append(make('u'), make('b'));
+  seg.style.left = `calc(${b.at / total * 100}% + ${gap}px)`;
+  seg.style.width = `calc(${b.duration / total * 100}% - ${gap}px)`;
+  seek.append(seg);
+}
 $('note').textContent = `${S.map((s) => s.updated).sort().at(-1).replaceAll('-', '/')} に更新　${data.credit}`;
 if (data.description) { $('desc').hidden = false; $('desc').textContent = data.description; }
 seek.setAttribute('aria-valuemax', Math.round(total));
@@ -348,9 +359,11 @@ function draw() {
     $('lines').querySelectorAll('.line').forEach((b) => b.setAttribute('aria-current', b.dataset.key === step));
     follow();
   }
-  seek.querySelectorAll('i').forEach((e, i) => {
-    const done = clamp((at - S[i].at) / S[i].duration, 0, 1), load = i < cur || ready.get(S[i].file)?.startsWith('blob:') ? 1 : i === cur && !waiting && v.buffered.length ? v.buffered.end(v.buffered.length - 1) / S[i].duration : 0;
-    e.children[0].style.width = load * 100 + '%'; e.children[1].style.width = done * 100 + '%';
+  const held = (i) => S[i] && ready.get(S[i].file)?.startsWith('blob:');
+  const loaded = held(cur) ? s.at + s.duration + (held(cur + 1) ? S[cur + 1].duration : 0) : s.at + (!waiting && v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0);
+  seek.querySelectorAll('i').forEach((e, n) => {
+    const part = (x) => clamp((x - BARS[n].at) / BARS[n].duration, 0, 1) * 100 + '%';
+    e.children[0].style.width = part(loaded); e.children[1].style.width = part(at);
   });
   if (playing && !waiting && t > s.duration * 0.9) saw(s);
   $('chapters').querySelectorAll('.chapter i').forEach((e, i) => { e.style.width = i === cur ? t / s.duration * 100 + '%' : 0; });
@@ -437,7 +450,7 @@ function hover(e) {
   tip.children[0].src = S[i].stills[stepAt(S[i], t)];
   tip.children[1].textContent = S[i].title; tip.children[2].textContent = mmss(all);
   tip.style.left = clamp(all / total * width - tip.offsetWidth / 2, 0, width - tip.offsetWidth) + 'px';
-  seek.querySelectorAll('i').forEach((b, k) => b.classList.toggle('on', k === i));
+  seek.querySelectorAll('i').forEach((b, k) => b.classList.toggle('on', i >= BARS[k].first && i <= BARS[k].last));
 }
 const unhover = () => { $('tip').hidden = true; seek.querySelectorAll('i').forEach((b) => b.classList.remove('on')); };
 seek.onpointerdown = (e) => { e.preventDefault(); drag = pick(e); seek.classList.add('drag'); seek.setPointerCapture(e.pointerId); hover(e); draw(); };
@@ -482,14 +495,31 @@ function scene({ i, k, at, say }) {
   b.onclick = () => jump(i, k);
   return b;
 }
+const plain = (t) => t.normalize('NFKC').toLowerCase();
 const RULES = `あなたは、操作マニュアル動画「${data.title}」の案内役です。見ている人の質問に、下の台本だけをもとに答えてください。
 - 相手は、このアプリを初めて使う、エンジニアではない人です。日本語で、1文から3文で、すぐ操作できるように答えます。
 - 根拠にした文の番号を、その文のうしろに [12] の形で付けます。いちばん役に立つ場面から、3つまでです。
 - 台本に書かれていないことは、推測で補わず「このマニュアルには出てきません」と答えます。近い場面があれば、番号を付けて伝えます。
 - 見出し、太字、箇条書きの記号は使いません。
-
-台本（番号, 項目, 話している文）
-${LINES.map((l, n) => `${n + 1}\t${S[l.i].title}\t${l.say}`).join('\n')}`;
+- 台本の一部だけが渡されることがあります。そのときに答えが見つからなければ「見つかりませんでした。言い方を変えて聞いてください」と答えます。`;
+const script = (list) => `\n\n台本（番号, 項目, 話している文）\n${LINES.flatMap((l, n) => (list.has(l.i) ? `${n + 1}\t${S[l.i].title}\t${l.say}` : [])).join('\n')}`;
+const EVERY = new Set(S.keys()), LONG = 12000;
+const pairs = (text) => new Set([...plain(text).replace(/[\s、。「」？！?!.,]/g, '')].map((c, i, all) => c + (all[i + 1] || '')).slice(0, -1));
+function near(question) {
+  const words = S.map((s) => pairs(s.title + '。' + s.says.join('。'))), often = new Map();
+  for (const set of words) for (const w of set) often.set(w, (often.get(w) || 0) + 1);
+  const asked = [...pairs(question)];
+  return words.map((set, i) => [i, asked.reduce((sum, w) => sum + (set.has(w) ? Math.log(1 + S.length / often.get(w)) : 0), 0)]).filter(([, x]) => x).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([i]) => i);
+}
+let recent = [];
+async function choose(question, signal) {
+  if (script(EVERY).length <= LONG) return EVERY;
+  const titles = S.map((s, i) => `${i + 1}\t${s.group || ''}\t${s.title}`).join('\n');
+  const { text } = await sample([{ role: 'user', content: `操作マニュアル「${data.title}」の項目の一覧です。\n\n番号\tまとまり\t題\n${titles}` }, ...turns.slice(-4), { role: 'user', content: `次の質問の答えがありそうな項目の番号を、近い順に8つまで選び、番号だけをカンマで区切って返してください。質問には答えないでください。\n\n質問: ${question}` }], { signal, cache: false });
+  const picked = (text.match(/\d+/g) || []).map((n) => n - 1).filter((i) => S[i]).slice(0, 8), list = new Set([...picked, ...near(question), ...recent]);
+  recent = picked;
+  return list;
+}
 const TROUBLE = {
   not_granted: 'AI への質問が許可されていません。上の検索と目次は、このまま使えます。',
   sampling_disabled: 'このアカウントでは AI に質問できません。上の検索と目次は、このまま使えます。',
@@ -528,8 +558,9 @@ async function ask(question) {
   const show = () => { $('talk').scrollTo({ top: mine.offsetTop - $('talk').offsetTop - 10, behavior: 'smooth' }); };
   show();
   call = new AbortController();
-  const input = [{ role: 'user', content: RULES }, ...turns.slice(-8), { role: 'user', content: question }];
   try {
+    const list = await choose(question, call.signal);
+    const input = [{ role: 'user', content: RULES + script(list) }, ...turns.slice(-8), { role: 'user', content: question }];
     const { text } = await sample(input, { signal: call.signal, cache: false, onText: ({ text }) => answer(box, text, false) });
     answer(box, text, true);
     turns.push({ role: 'user', content: question }, { role: 'assistant', content: text });
@@ -549,16 +580,18 @@ window.claude?.use?.('sample').then((found) => {
     ...(data.questions || []).map((q) => { const b = make('button', q, 'sample'); b.type = 'button'; b.onclick = () => ask(q); return b; }));
 }).catch(() => {});
 
-const plain = (t) => t.normalize('NFKC').toLowerCase();
 function search() {
-  const words = plain($('find').value).split(/\s+/).filter(Boolean), hits = [];
+  const words = plain($('find').value).split(/\s+/).filter(Boolean), titled = new Set(), has = (text, w) => plain(text).includes(w);
   $('hits').hidden = !words.length;
-  S.forEach((s, i) => s.says.forEach((say, k) => { if (words.every((w) => plain(s.title + ' ' + say).includes(w))) hits.push([i, k]); }));
-  $('hits').replaceChildren(...hits.map(([i, k]) => {
-    const li = make('li'), b = scene(LINES.find((l) => l.i === i && l.k === k));
+  const said = LINES.filter((l) => words.every((w) => has(S[l.i].title + ' ' + l.say, w)) && words.some((w) => has(l.say, w)));
+  for (const l of said) titled.add(l.i);
+  const hits = [...LINES.filter((l) => !l.k && !titled.has(l.i) && words.every((w) => has(S[l.i].title, w))), ...said];
+  $('hits').replaceChildren(...hits.slice(0, 40).map((l) => {
+    const li = make('li'), b = scene(l);
     b.addEventListener('click', () => { $('hits').hidden = true; });
     li.append(b); return li;
   }));
+  if (hits.length > 40) $('hits').append(make('li', `ほかに ${hits.length - 40} 件あります。言葉を足すと絞り込めます。`, 'none'));
   if (!hits.length) $('hits').append(make('li', sample ? '同じ言葉の場面はありません。' : '見つかりませんでした。別の言葉で探してください。', 'none'));
   if (sample) {
     const li = make('li'), b = make('button', `「${$('find').value.trim()}」を AI に聞く`, 'toask');

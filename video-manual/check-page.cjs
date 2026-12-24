@@ -10,8 +10,10 @@ const three = [
   section('drop', 2, 'メモを消す', ['消したいメモを開きます。', '「削除」を押すと消えます。']),
 ];
 const many = Array.from({ length: 30 }, (_, i) => section(`s${i}`, i % 3, `用事 ${i + 1}`, ['始めます。', '終わりです。'], `まとまり ${Math.floor(i / 6) + 1}`));
+const huge = Array.from({ length: 120 }, (_, i) => section(`h${i}`, i % 3, i === 99 ? '通知を止める' : `用事 ${i + 1}`, i === 70 ? ['名簿を書き出します。', '終わりです。'] : ['ここから始めます。'.repeat(14), '終わりです。'], `まとまり ${Math.floor(i / 6) + 1}`)).map((s, i) => ({ ...s, file: `${s.file}?h=${i}` }));
+const long = many.map((s) => ({ ...s, duration: 200 }));
 const later = [three[0], { ...three[1], file: 'videos/1.mp4?v=2' }, three[2], section('find', 0, 'メモを探す', ['言葉を入れます。', '見つかります。'])];
-const PAGES = { '/': three, '/many': many, '/later': later, '/many-later': many.map((s, i) => (i === 29 ? { ...s, id: 'extra' } : s)) };
+const PAGES = { '/': three, '/many': many, '/huge': huge, '/long': long, '/later': later, '/many-later': many.map((s, i) => (i === 29 ? { ...s, id: 'extra' } : s)) };
 const html = (sections) => fs.readFileSync(template, 'utf8').replaceAll('{{TITLE}}', 'メモの使い方').replaceAll('{{COLOR}}', '#1f5fbf')
   .replace('{{DATA}}', () => JSON.stringify({ title: 'メモの使い方', credit: '音声: VOICEVOX:ずんだもん', movie: true, questions: ['消したメモは戻せる？'], sections }).replaceAll('<', '\\u003c'));
 
@@ -258,6 +260,44 @@ const tests = {
     await page.fill('#question', '拒む');
     await page.locator('#send').click();
     await page.getByText('許可されていません').waitFor();
+  },
+  '項目が100を超えても、再生バー、検索、動画の保存があふれない': async () => {
+    const size = () => { window.held = new Set(); const make = URL.createObjectURL, drop = URL.revokeObjectURL; URL.createObjectURL = (b) => { const u = make.call(URL, b); held.add(u); return u; }; URL.revokeObjectURL = (u) => { held.delete(u); drop.call(URL, u); }; };
+    for (const width of [1360, 390]) {
+      const page = await open({ route: '/huge', width, before: size });
+      const bars = await page.locator('#seek i').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().width));
+      assert.equal(bars.length, 20);
+      assert.ok(Math.min(...bars) > 6, String(Math.min(...bars)));
+      await page.fill('#find', '始めます');
+      assert.equal(await page.locator('.hit').count(), 40);
+      await page.getByText('ほかに 79 件あります').waitFor();
+      await page.fill('#find', '通知を止める');
+      assert.equal(await page.locator('.hit').count(), 1);
+      await page.locator('.hit').click();
+      await until(page, '検索から飛ばない', async () => (await seconds(page)) >= 396);
+      assert.equal(await page.locator('[aria-current=true] strong').first().textContent(), '通知を止める');
+      await page.screenshot({ path: path.join(shots, `huge-${width}.png`) });
+      if (width < 500) continue;
+      await page.locator('details[open] .chapter').first().click();
+      for (let i = 0; i < 5; i++) { await page.keyboard.press('Control+ArrowRight'); await page.waitForTimeout(500); }
+      const from = await seconds(page);
+      await moves(page, from + 5, '次の項目に進まない');
+      assert.ok(await page.evaluate(() => held.size) <= 5, `持ったままの動画 ${await page.evaluate(() => held.size)}`);
+    }
+  },
+  '全部で1時間を超えると、時間を「時:分:秒」で出す': async () => {
+    const page = await open({ route: '/long' });
+    assert.equal(await page.locator('#time').textContent(), '0:00 / 1:40:00');
+  },
+  '台本が長いと、AI には近い項目だけを渡し、答えから飛べる': async () => {
+    const page = await open({ route: '/huge', before: () => { window.asked = []; window.claude = { use: async (name) => (name === 'sample' ? async (input) => { asked.push(input.map((m) => m.content).join('\n')); return { text: asked.length % 2 ? '100, 999' : '「通知を止める」で止まります[199]。' }; } : null) }; } });
+    await page.fill('#find', '名簿はどう書き出す？');
+    await page.keyboard.press('Enter');
+    await page.locator('.stamp').click();
+    await until(page, '答えから飛ばない', async () => (await seconds(page)) >= 396);
+    const [first, second] = await page.evaluate(() => asked);
+    assert.ok(first.includes('100\tまとまり 17\t通知を止める') && !first.includes('ここから始めます'));
+    assert.ok(second.includes('199\t通知を止める') && second.includes('名簿を書き出します') && second.length < 3000, String(second.length));
   },
   'AI に質問できない置き場所では、その部品を出さない': async () => {
     const page = await open();
