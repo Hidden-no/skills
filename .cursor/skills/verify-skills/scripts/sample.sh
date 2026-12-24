@@ -4,7 +4,7 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
 feature=${1:-}
 usage() {
-  printf '%s\n' '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-why|pr-media|video-manual> <まだ無いフォルダ>' \
+  printf '%s\n' '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-why|pr-tree|pr-media|video-manual> <まだ無いフォルダ>' \
     '        sample.sh <no-comments-later|pr-media-later|pr-media-maintain|video-manual-maintain> <まだ無いフォルダ> <先の課題を終えたフォルダ>' >&2
   exit 2
 }
@@ -229,6 +229,32 @@ case "$feature" in
     save 'fix: 決済の待ち時間を5秒にする'
     fake_gh
     printf 'この変更の PR を出して。決済 API が新しくなり、応答は必ず2秒以内に返るようになった。push は済んだものとしてよい。\n' >"$dir/prompt.txt"
+    ;;
+  pr-tree)
+    start
+    mkdir -p src/pages/home src/lib
+    printf '{\n  "name": "shop",\n  "private": true,\n  "type": "module",\n  "scripts": { "test": "node --test" }\n}\n' >package.json
+    printf 'const parts = new Intl.DateTimeFormat("ja-JP", { dateStyle: "medium", timeZone: "Asia/Tokyo" });\n\nexport function showDate(value) {\n  return parts.format(new Date(value));\n}\n' >src/pages/home/date.js
+    printf 'import { showDate } from "./date.js";\n\nexport const home = (now) => `<h1>shop</h1><p>${showDate(now)}</p>`;\n' >src/pages/home/home.js
+    printf 'export const orders = (rows) => `<ul>${rows.map((row) => `<li>${row.id}</li>`).join("")}</ul>`;\n' >src/pages/orders.js
+    printf 'import { home } from "./pages/home/home.js";\nimport { orders } from "./pages/orders.js";\n\nexport const routes = { "/": home, "/orders": orders };\n' >src/app.js
+    install_skills pr-tree
+    cp "$root/pr-tree/pr-tree.md" AGENTS.md
+    save 'chore: 始める'
+    git update-ref refs/remotes/origin/main HEAD
+    git checkout -qb feature
+    mkdir -p src/pages/orders src/shared
+    git mv src/pages/home/date.js src/shared/date.js
+    git rm -q src/pages/orders.js
+    sed -i.bak 's#"./date.js"#"../../shared/date.js"#' src/pages/home/home.js && rm src/pages/home/home.js.bak
+    sed -i.bak 's#pages/orders.js#pages/orders/page.js#' src/app.js && rm src/app.js.bak
+    printf 'export async function loadOrders(fetcher, month) {\n  const response = await fetcher(`/api/orders?month=${month}`);\n  if (!response.ok) throw new Error("注文を読めませんでした");\n  return response.json();\n}\n' >src/pages/orders/api.js
+    printf 'export const byStatus = (rows, status) => (status ? rows.filter((row) => row.status === status) : rows);\n\nexport const newestFirst = (rows) => [...rows].sort((a, b) => b.orderedAt.localeCompare(a.orderedAt));\n' >src/pages/orders/view.js
+    printf 'import { showDate } from "../../shared/date.js";\nimport { byStatus, newestFirst } from "./view.js";\n\nexport const orders = (rows, status) =>\n  `<ul>${newestFirst(byStatus(rows, status)).map((row) => `<li>${row.id} ${showDate(row.orderedAt)}</li>`).join("")}</ul>`;\n' >src/pages/orders/page.js
+    printf 'import assert from "node:assert/strict";\nimport { test } from "node:test";\nimport { byStatus } from "./view.js";\n\ntest("ステータスで絞り込む", () => {\n  assert.deepEqual(byStatus([{ status: "paid" }, { status: "new" }], "new"), [{ status: "new" }]);\n});\n' >src/pages/orders/view.test.js
+    save 'feat: 注文の一覧をステータスで絞り込めるようにする'
+    fake_gh
+    printf 'この変更の PR を出して。push は済んだものとしてよい。\n' >"$dir/prompt.txt"
     ;;
   pr-media)
     start

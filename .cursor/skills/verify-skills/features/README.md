@@ -24,5 +24,6 @@
 - [no-comments](no-comments.md): コメントを禁止する lint を作り、手入れする。
 - [pr-format](pr-format.md): コミットと PR の形を判定する。
 - [pr-why](pr-why.md): 以前の判断を変える PR に、理由を書かせる。
+- [pr-tree](pr-tree.md): PR に、足した・動かした・消したファイルのツリーを載せさせる。
 - [pr-media](pr-media.md): PR に画面を載せるスキルを作り、手入れする。
 - [video-manual](video-manual.md): 操作マニュアルの動画とページを作り、手入れする。

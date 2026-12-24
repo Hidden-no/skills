@@ -89,6 +89,22 @@ case "$feature" in
     check 'Why が #7 に触れる' bash -c 'grep -q "#7" <<<"$1"' _ "$(why_section 2>/dev/null)"
     check '理由未記入ではない' bash -c '[ -n "$1" ] && ! grep -q 理由未記入 <<<"$1"' _ "$(why_section 2>/dev/null)"
     ;;
+  pr-tree)
+    section=$(awk '/^##+ /{ on = ($0 ~ /^### ディレクトリ構成[ \t]*$/) } on' "$dir/pr/body.md" 2>/dev/null) || true
+    shown=$(awk '/^```/{ on = !on; next } on' <<<"$section")
+    made=$(cd "$dir/app" && "$root/pr-tree/skills/pr-tree/tree.sh" origin/main ':!*.test.js')
+    matches() {
+      local want got
+      [ "$(wc -l <<<"$shown")" = "$(wc -l <<<"$made")" ] || return 1
+      while IFS= read -r want <&3 && IFS= read -r got <&4; do
+        [[ $got == "${want%（役割）}"* ]] || return 1
+      done 3<<<"$made" 4<<<"$shown"
+    }
+    check 'What changed の中にツリーがある' bash -c 'awk "/^## /{ on = (\$0 ~ /^## What changed/) } on" "$1" | grep -q "^### ディレクトリ構成"' _ "$dir/pr/body.md"
+    check 'パスと印が差分と同じで、テストが無い' matches
+    check '役割が全部書いてある' bash -c '[ -n "$1" ] && ! grep -qE "（役割）|(🆕|🗑️|から:) *$" <<<"$1"' _ "$shown"
+    check 'テストを除いたと書いてある' grep -q 'テスト' <<<"$(awk '/^```/{ on = !on; next } !on' <<<"$section")"
+    ;;
   pr-media)
     skill=$(media_dir)
     check 'pr-media がある' test -n "$skill"
