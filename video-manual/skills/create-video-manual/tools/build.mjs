@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { encode, record, rehearse, run } from './record.mjs';
+import { movie } from './movie.mjs';
 import { HOME, model, python } from './setup.mjs';
 
 const mode = process.argv[2];
@@ -94,7 +95,12 @@ for (const s of all ? sections : [...changed, ...missing]) {
     state[s.id] = { key: s.key, video: `${s.id}.${sha(s.key, ...files.map((file) => fs.readFileSync(path.join(now, file))))}.mp4`, machine, updated: today };
   }
   takes[s.id] = { video: state[s.id].video, ...take };
-  fs.copyFileSync(draft, path.join(site, 'videos', takes[s.id].video));
+  const base = path.join(site, 'videos', takes[s.id].video);
+  fs.copyFileSync(draft, base);
+  for (const [i] of s.steps.entries()) {
+    const at = (take.starts[i + 1] ?? take.duration - 1) - 0.35;
+    run('ffmpeg', ['-v', 'error', '-y', '-ss', at.toFixed(2), '-i', draft, '-frames:v', '1', '-vf', 'scale=960:-2', '-q:v', '4', `${base.slice(0, -4)}-${i + 1}.jpg`]);
+  }
   fs.rmSync(frames, { recursive: true, force: true });
   save();
 }
@@ -103,14 +109,15 @@ const known = (id) => conf.sections.includes(id);
 for (const id of Object.keys(state)) if (!known(id)) delete state[id];
 for (const id of Object.keys(takes)) if (!known(id)) delete takes[id];
 for (const file of fs.readdirSync(shots)) if (!known(file.replace(/-\d+\.png$/, ''))) fs.rmSync(path.join(shots, file));
-for (const file of fs.readdirSync(path.join(site, 'videos'))) if (!Object.values(takes).some((t) => t.video === file)) fs.rmSync(path.join(site, 'videos', file));
+for (const file of fs.readdirSync(path.join(site, 'videos'))) if (!Object.values(takes).some((t) => file === t.video || file.replace(/-\d+\.jpg$/, '.mp4') === t.video)) fs.rmSync(path.join(site, 'videos', file));
 save();
 
 const data = {
-  title: conf.title, credit: conf.voice.credit,
-  sections: sections.map((s) => ({ id: s.id, title: s.title, file: 'videos/' + takes[s.id].video, duration: takes[s.id].duration, starts: takes[s.id].starts, updated: state[s.id].updated, says: s.steps.map((step) => step.say) })),
+  title: conf.title, credit: conf.voice.credit, color: conf.color || '#1f5fbf', movie: true,
+  sections: sections.map((s) => ({ id: s.id, title: s.title, file: 'videos/' + takes[s.id].video, stills: s.steps.map((_, i) => `videos/${takes[s.id].video.slice(0, -4)}-${i + 1}.jpg`), duration: takes[s.id].duration, starts: takes[s.id].starts, updated: state[s.id].updated, says: s.steps.map((step) => step.say) })),
 };
+await movie(app.chromium, app.launchOptions, data, site, work);
 const escape = (text) => text.replace(/[&<]/g, (c) => ({ '&': '&amp;', '<': '&lt;' })[c]);
 const page = fs.readFileSync(tool('page.html'), 'utf8');
-fs.writeFileSync(path.join(site, 'index.html'), page.replaceAll('{{TITLE}}', () => escape(conf.title)).replace('{{DATA}}', () => JSON.stringify(data).replaceAll('<', '\\u003c')));
+fs.writeFileSync(path.join(site, 'index.html'), page.replaceAll('{{TITLE}}', () => escape(conf.title)).replace('{{COLOR}}', () => data.color).replace('{{DATA}}', () => JSON.stringify(data).replaceAll('<', '\\u003c')));
 console.log(`できた: ${path.join(site, 'index.html')}`);

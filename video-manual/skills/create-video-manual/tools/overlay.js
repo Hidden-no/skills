@@ -11,10 +11,10 @@
   const draw = () => {
     root = el('all:initial;position:fixed;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;background:none;overflow:hidden;pointer-events:none;z-index:2147483647');
     root.setAttribute('popover', 'manual');
-    cursor = el('position:absolute;left:0;top:0;width:30px;height:30px');
+    cursor = el('position:absolute;left:0;top:0;width:38px;height:38px');
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
-    svg.style.cssText = 'position:absolute;left:-4px;top:-3px;width:30px;height:30px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))';
+    svg.style.cssText = 'position:absolute;left:-5px;top:-3px;width:38px;height:38px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))';
     const arrow = document.createElementNS(NS, 'path');
     for (const [k, v] of Object.entries({ d: 'M3 2l0 17 4.6-4.2 3 6.6 3-1.3-3-6.5 6.2-.4z', fill: '#111', stroke: '#fff', 'stroke-width': '1.5', 'stroke-linejoin': 'round' })) arrow.setAttribute(k, v);
     svg.append(arrow);
@@ -56,10 +56,10 @@
       root?.querySelector('[data-frame]')?.remove();
       if (!box) return;
       front();
-      const frame = el(`position:absolute;left:${box.x - 6}px;top:${box.y - 6}px;width:${box.width + 12}px;height:${box.height + 12}px;box-sizing:border-box;border-radius:10px;border:4px solid #e0533d`);
+      const frame = el(`position:absolute;left:${box.x - 6}px;top:${box.y - 6}px;width:${box.width + 12}px;height:${box.height + 12}px;box-sizing:border-box;border-radius:10px;border:3px solid #e0533d;box-shadow:0 0 0 4000px rgba(15,23,42,.38)`);
       frame.dataset.frame = '';
       root.prepend(frame);
-      frame.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+      frame.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
     },
   };
 })();

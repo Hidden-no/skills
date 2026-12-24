@@ -6,105 +6,173 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{TITLE}}</title>
 <style>
-:root{--ink:#1b2430;--sub:#5a6675;--line:#d9dfe6;--bg:#f6f8fa;--on:#1d5fbf;--soft:#e8f0fb}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif}
-.wrap{max-width:1360px;margin:0 auto;padding:28px 24px 40px}
-h1{font-size:26px;line-height:1.4;margin:0 0 20px}
-.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px;align-items:start}
-.stage{position:relative;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.screen{position:relative;aspect-ratio:16/9;background:#eceff3}
-video{display:block;width:100%;height:100%}
-.big{position:absolute;inset:0;border:0;background:rgba(20,30,45,.18);cursor:pointer;display:grid;place-items:center}
-.big span{width:84px;height:84px;border-radius:50%;background:var(--on);display:grid;place-items:center}
-.big svg{width:36px;height:36px;fill:#fff;margin-left:5px}
-.say{min-height:5.1em;padding:14px 20px;margin:0;font-size:18px;border-bottom:1px solid var(--line);display:flex;align-items:center}
-.bar{padding:6px 16px 12px}
-.seek{position:relative;height:28px;cursor:pointer;touch-action:none}
-.seek i{position:absolute;top:11px;height:6px;background:#d3dae2;border-radius:3px;overflow:hidden}
-.seek i b{display:block;height:100%;width:0;background:var(--on)}
+:root{color-scheme:light dark;--accent:{{COLOR}};--deep:color-mix(in oklab,var(--accent) 28%,#0d131c);--deep2:color-mix(in oklab,var(--accent) 38%,#18212e);--soft:#ffffff1f;--bg:light-dark(#fff,#11161d);--ink:light-dark(#17202b,#e9edf2);--sub:light-dark(#556170,#a3aebb);--line:light-dark(#d9dfe6,#2c3642);--link:light-dark(var(--accent),color-mix(in oklab,var(--accent) 45%,#fff))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #8ec1ff;outline-offset:2px}
+.band{padding-inline:max(16px,calc((100% - 1400px)/2))}
+.top{background:var(--deep);color:#fff;padding-block:26px 34px}
+h1{font-size:clamp(23px,2.6vw,34px);line-height:1.3;margin:0 0 18px;text-wrap:balance}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:28px}
+.stage{background:var(--deep)}
+.screen{position:relative;aspect-ratio:16/9;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 18px 50px #0007}
+video{display:block;width:100%;height:100%;object-fit:contain;background:var(--deep)}
+.big{position:absolute;inset:0;border:0;padding:0;background:#0b1220b0;display:grid;place-content:center;justify-items:center;gap:16px;color:#fff;font-size:24px;font-weight:700;word-break:auto-phrase}
+.big span{width:92px;height:92px;border-radius:50%;background:var(--accent);display:grid;place-items:center;box-shadow:0 6px 24px #0006}
+.big svg{width:38px;height:38px;fill:#fff;margin-left:6px}
+.say{min-height:4.4em;margin:0;padding:14px 4px 8px;font-size:clamp(17px,1.6vw,21px);line-height:1.6;font-weight:600;display:flex;align-items:center}
+.seek{position:relative;height:32px;cursor:pointer;touch-action:none}
+.seek i{position:absolute;top:12px;height:8px;background:#ffffff38;border-radius:4px;overflow:hidden;transition:top .12s,height .12s}
+.seek:hover i{top:10px;height:12px}
+.seek i b{display:block;height:100%;width:0;background:#fff}
+.tip{position:absolute;bottom:32px;width:210px;background:#fff;color:#17202b;border-radius:10px;overflow:hidden;box-shadow:0 8px 24px #0006;pointer-events:none;font-size:13px;line-height:1.4;z-index:2}
+.tip img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}.tip p{margin:0;padding:7px 10px}
 .ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.ctl button,.ctl select{font:inherit;font-size:15px;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);cursor:pointer}
-#play{min-width:104px;background:var(--on);border-color:var(--on);color:#fff;font-weight:700}
-.time{font-variant-numeric:tabular-nums;color:var(--sub);margin-right:auto;padding-left:6px}
-h2{font-size:16px;margin:0 0 10px}
-ol{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
-li{border-bottom:1px solid var(--line)}
-.go{display:grid;grid-template-columns:54px 1fr;gap:6px;width:100%;padding:14px 10px;border:0;background:none;font:inherit;text-align:left;color:inherit;cursor:pointer}
-.go:hover{background:#eef2f6}
-.go time{color:var(--on);font-weight:700;font-variant-numeric:tabular-nums}
-.go[aria-current=true]{background:var(--soft);font-weight:700}
-details{margin-top:28px;border-top:1px solid var(--line);padding-top:16px}
-summary{cursor:pointer;font-weight:700}
-details h3{font-size:16px;margin:20px 0 4px}
-details p{margin:0;max-width:44em}
-footer{margin-top:28px;color:var(--sub);font-size:14px}
-:focus-visible{outline:3px solid #7fb0f0;outline-offset:2px}
-.stage:fullscreen{display:flex;flex-direction:column;border:0;border-radius:0}
-.stage:fullscreen .screen{flex:1;min-height:0;aspect-ratio:auto}
-@media(max-width:900px){.wrap{padding:16px 12px 32px}.cols{grid-template-columns:minmax(0,1fr);gap:20px}h1{font-size:21px;margin-bottom:12px}.say{font-size:16px;padding:10px 14px}.bar{padding:4px 12px 12px}}
+.ctl button,.ctl select{min-height:44px;padding:0 15px;border:0;border-radius:10px;background:var(--soft);font-size:15px}
+.ctl option{color:#17202b;background:#fff}
+.ctl button:hover,.ctl select:hover{background:#ffffff33}
+#play{min-width:112px;background:#fff;color:var(--deep);font-weight:700}
+.time{font-variant-numeric:tabular-nums;margin-right:auto;padding-left:6px;font-size:15px;opacity:.85}
+nav{display:flex;flex-direction:column;position:relative}
+.find{width:100%;min-height:46px;padding:0 14px;border:0;border-radius:10px;background:var(--soft);font-size:16px}
+.find::placeholder{color:#ffffffb8}
+ol{list-style:none;margin:12px 0 0;padding:0}
+#toc,#hits{overflow-y:auto;max-height:640px;scrollbar-width:thin;scrollbar-color:#ffffff55 transparent}
+.go{display:grid;grid-template-columns:128px minmax(0,1fr);gap:12px;width:100%;padding:9px;border:0;border-radius:12px;background:none;text-align:left;align-items:center;line-height:1.45}
+.go:hover,.hit:hover{background:#ffffff14}
+.go[aria-current=true]{background:var(--deep2);box-shadow:inset 0 0 0 2px #ffffff80}
+.go img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:7px}
+.go strong{display:block;word-break:auto-phrase;font-size:15.5px}.go time{font-variant-numeric:tabular-nums;font-size:14px;opacity:.85}
+.hit{display:grid;grid-template-columns:48px minmax(0,1fr);width:100%;padding:11px 9px;border:0;border-radius:10px;background:none;text-align:left;font-size:15px}
+.hit time{font-variant-numeric:tabular-nums;font-weight:700}
+mark{background:#ffe27a;color:#17202b;border-radius:3px}
+.none{padding:12px 9px;opacity:.85}
+.read{padding-block:44px 24px}
+.lead{display:flex;align-items:baseline;justify-content:space-between;gap:8px 24px;flex-wrap:wrap}
+h2{font-size:clamp(22px,2.2vw,28px);margin:0}
+.lead a,footer a{color:var(--link)}
+section{margin-top:36px}
+h3{font-size:20px;line-height:1.45;margin:0 0 16px;display:flex;gap:12px;align-items:baseline}
+.at{border:0;background:none;padding:4px 0;color:var(--link);font-weight:700;font-variant-numeric:tabular-nums;text-decoration:underline;text-underline-offset:4px}
+.steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:28px 24px;margin:0}
+.steps img{display:block;width:100%;aspect-ratio:16/9;border-radius:10px;border:1px solid var(--line)}
+.shot{position:relative;display:block;width:100%;border:0;padding:0;background:none}
+.shot span{position:absolute;left:10px;bottom:10px;background:#0b1220d9;color:#fff;border-radius:7px;padding:3px 10px;font-size:14px;font-variant-numeric:tabular-nums}
+.shot:hover span{background:var(--accent)}
+.text{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;margin:12px 0 0}
+.text b{width:26px;height:26px;margin-top:1px;border-radius:50%;background:var(--accent);color:#fff;font-size:14px;display:grid;place-items:center}
+.link{margin:2px 0 0 36px;border:0;background:none;padding:8px 0;color:var(--sub);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+li[data-now] img{outline:3px solid var(--accent);outline-offset:2px}
+footer{padding-block:24px 36px;color:var(--sub);font-size:14px;border-top:1px solid var(--line);margin-top:28px}
+.stage:fullscreen{display:grid;grid-template-rows:minmax(0,1fr) auto auto;padding:12px 24px 18px}
+.stage:fullscreen .screen{aspect-ratio:auto;box-shadow:none;background:none}
+@media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr);gap:22px}#toc,#hits{max-height:none}.top{padding-block:18px 26px}}
+@media(max-width:560px){.screen{border-radius:0;margin-inline:-16px}.stage:fullscreen .screen{margin:0}.big span{width:70px;height:70px}.big{font-size:16px;gap:10px}.ctl button,.ctl select{padding:0 12px;font-size:14px}#play{min-width:92px}.go{grid-template-columns:112px minmax(0,1fr)}.read{padding-top:32px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{.top,.link,.lead a{display:none}.steps{grid-template-columns:1fr 1fr}li{break-inside:avoid}}
 </style>
 </head>
 <body>
-<div class="wrap">
+<header class="top band">
 <h1>{{TITLE}}</h1>
 <div class="cols">
   <div class="stage" id="stage">
-    <div class="screen"><video id="v" playsinline preload="auto"></video><button class="big" id="big" aria-label="再生"><span><svg viewBox="0 0 24 24"><path d="M5 3l16 9-16 9z"/></svg></span></button></div>
+    <div class="screen"><video id="v" playsinline preload="auto"></video><button class="big" id="big"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l16 9-16 9z"/></svg></span><b id="bigtext"></b></button></div>
     <p class="say" id="say"></p>
-    <div class="bar">
-      <div class="seek" id="seek" role="slider" tabindex="0" aria-label="再生位置" aria-valuemin="0"></div>
-      <div class="ctl"><button id="play">再生</button><span class="time" id="time"></span>
-        <select id="rate" aria-label="再生の速さ"><option value="0.8">ゆっくり</option><option value="1" selected>標準の速さ</option><option value="1.25">1.25倍</option><option value="1.5">1.5倍</option></select>
+    <div>
+      <div class="seek" id="seek" role="slider" tabindex="0" aria-label="再生位置" aria-valuemin="0"><div class="tip" id="tip" hidden><img alt=""><p></p></div></div>
+      <div class="ctl"><button id="play">再生</button><button id="back" aria-label="前の手順">前へ</button><button id="next" aria-label="次の手順">次へ</button><span class="time" id="time"></span>
+        <select id="rate" aria-label="再生の速さ"><option value="0.8">ゆっくり</option><option value="1" selected>標準の速さ</option><option value="1.25">1.25倍</option><option value="1.5">1.5倍</option><option value="2">2倍</option></select>
         <button id="full">全画面</button></div>
     </div>
   </div>
-  <nav aria-label="目次"><h2>目次</h2><ol id="toc"></ol></nav>
+  <nav aria-label="目次"><input class="find" id="find" type="search" placeholder="知りたいことを探す" aria-label="説明の文を探す"><ol id="toc"></ol><ol id="hits" hidden></ol></nav>
 </div>
-<details><summary>説明の文を読む</summary><div id="text"></div></details>
-<footer id="foot"></footer>
-</div>
+</header>
+<main class="read band">
+  <div class="lead"><h2>読んで進める</h2><a id="movie" href="movie.mp4" hidden>1本の動画で保存する</a></div>
+  <div id="text"></div>
+</main>
+<footer class="band" id="foot"></footer>
 <script type="application/json" id="data">{{DATA}}</script>
 <script>
 const $ = (id) => document.getElementById(id);
 const data = JSON.parse($('data').textContent), S = data.sections, v = $('v');
-let total = 0, cur = -1, playing = false, dragging = false;
+let total = 0, cur = -1, step = -1, playing = false, dragging = false;
 for (const s of S) { s.at = total; total += s.duration; }
 const mmss = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
-const make = (tag, text) => { const e = document.createElement(tag); if (text != null) e.textContent = text; return e; };
+const make = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const image = (s, k, lazy) => { const e = make('img'); if (lazy) e.loading = 'lazy'; e.alt = ''; e.src = s.stills[k]; return e; };
+const begin = (s, k) => (k ? s.starts[k] : 0);
 
 const ready = new Map();
-function source(s) {
-  if (location.protocol === 'file:' || s.file.startsWith('data:')) return s.file;
-  return ready.get(s.file) || s.file;
-}
 function prepare(i) {
   const s = S[i];
-  if (!s || ready.has(s.file) || location.protocol === 'file:' || s.file.startsWith('data:')) return;
+  if (!s || ready.has(s.file) || location.protocol === 'file:') return;
   ready.set(s.file, s.file);
   fetch(s.file).then((r) => (r.ok ? r.blob() : Promise.reject())).then((b) => ready.set(s.file, URL.createObjectURL(b))).catch(() => ready.delete(s.file));
 }
+function jump(i, k) { go(i, begin(S[i], k), true); $('stage').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+async function copy(button, id) {
+  const url = location.href.split('#')[0] + '#' + id;
+  try { await navigator.clipboard.writeText(url); button.textContent = 'コピーしました'; } catch { button.textContent = url; }
+  setTimeout(() => { button.textContent = 'この手順のリンクをコピー'; }, 4000);
+}
 
 S.forEach((s, i) => {
-  const li = make('li'), b = make('button');
-  b.className = 'go';
-  b.append(make('time', mmss(s.at)), make('span', s.title));
-  b.onclick = () => { go(i, 0, true); $('stage').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+  const li = make('li'), b = make('button', null, 'go'), label = make('span');
+  label.append(make('strong', s.title), make('time', mmss(s.at)));
+  b.append(image(s, s.says.length - 1), label);
+  b.onclick = () => jump(i, 0);
   li.append(b); $('toc').append(li);
   const seg = make('i'); seg.append(make('b'));
   seg.style.left = `calc(${s.at / total * 100}% + ${i ? 2 : 0}px)`;
   seg.style.width = `calc(${s.duration / total * 100}% - ${i ? 2 : 0}px)`;
   $('seek').append(seg);
-  $('text').append(make('h3', s.title), make('p', s.says.join('')));
+  const part = make('section'), head = make('h3'), at = make('button', mmss(s.at), 'at'), steps = make('ol', null, 'steps');
+  at.onclick = () => jump(i, 0);
+  head.append(at, make('span', s.title));
+  s.says.forEach((say, k) => {
+    const item = make('li'), shot = make('button', null, 'shot'), text = make('p', null, 'text'), link = make('button', 'この手順のリンクをコピー', 'link');
+    item.id = `step-${s.id}-${k + 1}`;
+    shot.append(image(s, k, true), make('span', `▶ ${mmss(s.at + begin(s, k))}`));
+    shot.setAttribute('aria-label', `手順${k + 1}を動画で見る`);
+    shot.onclick = () => jump(i, k);
+    text.append(make('b', k + 1), make('span', say));
+    link.onclick = () => copy(link, `${s.id}-${k + 1}`);
+    item.append(shot, text, link); steps.append(item);
+  });
+  part.append(head, steps); $('text').append(part);
 });
 $('foot').textContent = `${data.credit}　最終更新: ${S.map((s) => s.updated).sort().at(-1).replaceAll('-', '/')}`;
 $('seek').setAttribute('aria-valuemax', Math.round(total));
+if (data.movie) { $('movie').hidden = false; $('movie').download = data.title + '.mp4'; }
+
+$('find').oninput = () => {
+  const plain = (t) => t.normalize('NFKC').toLowerCase(), words = plain($('find').value).split(/\s+/).filter(Boolean);
+  $('toc').hidden = words.length > 0; $('hits').hidden = !words.length;
+  const hits = [];
+  if (words.length) S.forEach((s, i) => s.says.forEach((say, k) => { if (words.every((w) => plain(s.title + say).includes(w))) hits.push([i, k, say]); }));
+  $('hits').replaceChildren(...hits.map(([i, k, say]) => {
+    const li = make('li'), b = make('button', null, 'hit'), text = make('span'), w = words.find((x) => say.toLowerCase().includes(x));
+    const p = w ? say.toLowerCase().indexOf(w) : -1;
+    if (p < 0) text.textContent = say; else text.append(say.slice(0, p), make('mark', say.slice(p, p + w.length)), say.slice(p + w.length));
+    b.append(make('time', mmss(S[i].at + begin(S[i], k))), text);
+    b.onclick = () => jump(i, k);
+    li.append(b); return li;
+  }));
+  if (words.length && !hits.length) $('hits').append(make('li', '見つかりませんでした。別の言葉で探してください。', 'none'));
+};
 
 function go(i, t, play) {
   playing = play;
   if (i !== cur) {
-    cur = i;
-    v.src = source(S[i]);
+    cur = i; step = -1;
+    v.src = ready.get(S[i].file) || S[i].file;
     v.playbackRate = v.defaultPlaybackRate = Number($('rate').value);
     [...$('toc').querySelectorAll('.go')].forEach((b, k) => b.setAttribute('aria-current', k === i));
     try { history.replaceState(null, '', '#' + S[i].id); } catch {}
@@ -113,22 +181,37 @@ function go(i, t, play) {
   if (play) v.play().catch(() => { playing = false; draw(); });
   draw();
 }
-function seekTo(all) {
-  const t = Math.min(Math.max(all, 0), total - 0.05);
-  const i = S.findLastIndex((s) => t >= s.at);
-  go(i, t - S[i].at, playing);
+function place(all) {
+  const t = Math.min(Math.max(all, 0), total - 0.05), i = S.findLastIndex((s) => t >= s.at);
+  return [i, t - S[i].at];
 }
+const stepAt = (s, t) => Math.max(0, s.starts.findLastIndex((x) => t >= x - 0.1));
+function seekTo(all) { const [i, t] = place(all); go(i, t, playing); }
 function toggle() {
   if (playing) { playing = false; v.pause(); draw(); return; }
   const over = cur === S.length - 1 && v.ended;
   go(over ? 0 : cur, over ? 0 : v.currentTime, true);
 }
+function move(by) {
+  let i = cur, k = stepAt(S[cur], v.currentTime);
+  if (by < 0 && v.currentTime - begin(S[i], k) > 1.5) k += 1;
+  k += by;
+  if (k < 0) { if (!i) k = 0; else { i -= 1; k = S[i].says.length - 1; } }
+  if (k >= S[i].says.length) { if (i + 1 >= S.length) return; i += 1; k = 0; }
+  go(i, begin(S[i], k), playing);
+}
 function draw() {
-  const s = S[cur], t = v.currentTime || 0;
+  const s = S[cur], t = v.currentTime || 0, k = stepAt(s, t);
   $('play').textContent = playing ? '一時停止' : '再生';
-  $('big').hidden = playing || t > 0.3; $('big').style.display = $('big').hidden ? 'none' : '';
+  $('big').hidden = playing || t > 0.3;
+  $('bigtext').textContent = s.title;
   $('time').textContent = `${mmss(s.at + t)} / ${mmss(total)}`;
-  $('say').textContent = s.says[Math.max(0, s.starts.findLastIndex((x) => t >= x - 0.1))];
+  if (k !== step) {
+    step = k;
+    $('say').textContent = s.says[k];
+    document.querySelector('[data-now]')?.removeAttribute('data-now');
+    $(`step-${s.id}-${k + 1}`).setAttribute('data-now', '');
+  }
   [...$('seek').querySelectorAll('b')].forEach((b, i) => { b.style.width = (i < cur ? 100 : i > cur ? 0 : t / s.duration * 100) + '%'; });
   $('seek').setAttribute('aria-valuenow', Math.round(s.at + t));
   $('seek').setAttribute('aria-valuetext', `${mmss(s.at + t)} ${s.title}`);
@@ -138,15 +221,40 @@ v.onended = () => { if (cur + 1 < S.length) go(cur + 1, 0, true); else { playing
 v.onpause = () => { if (!v.ended && !v.seeking && v.readyState > 2) { playing = false; draw(); } };
 v.onplay = () => { playing = true; draw(); };
 v.onclick = $('play').onclick = $('big').onclick = toggle;
+$('back').onclick = () => move(-1);
+$('next').onclick = () => move(1);
 $('rate').onchange = () => { v.playbackRate = v.defaultPlaybackRate = Number($('rate').value); };
 $('full').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else if ($('stage').requestFullscreen) $('stage').requestFullscreen(); else v.webkitEnterFullscreen?.(); };
+
 const at = (e) => { const r = $('seek').getBoundingClientRect(); return (e.clientX - r.left) / r.width * total; };
 $('seek').onpointerdown = (e) => { dragging = true; $('seek').setPointerCapture(e.pointerId); seekTo(at(e)); };
-$('seek').onpointermove = (e) => { if (dragging) seekTo(at(e)); };
+$('seek').onpointermove = (e) => {
+  if (dragging) seekTo(at(e));
+  const [i, t] = place(at(e)), k = stepAt(S[i], t), width = $('seek').clientWidth;
+  $('tip').hidden = false;
+  $('tip').querySelector('img').src = S[i].stills[k];
+  $('tip').querySelector('p').textContent = `${mmss(S[i].at + t)}　${S[i].title}`;
+  $('tip').style.left = Math.min(Math.max((S[i].at + t) / total * width - 105, 0), Math.max(width - 210, 0)) + 'px';
+};
 $('seek').onpointerup = () => { dragging = false; };
-$('seek').onkeydown = (e) => { const d = { ArrowRight: 5, ArrowLeft: -5 }[e.key]; if (d) { e.preventDefault(); seekTo(S[cur].at + v.currentTime + d); } };
-addEventListener('hashchange', () => { const i = S.findIndex((s) => '#' + s.id === location.hash); if (i >= 0 && i !== cur) go(i, 0, playing); });
-go(Math.max(0, S.findIndex((s) => '#' + s.id === location.hash)), 0, false);
+$('seek').onpointerleave = () => { $('tip').hidden = true; };
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,select')) return;
+  if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); toggle(); }
+  const d = { ArrowRight: 5, ArrowLeft: -5 }[e.key];
+  if (d) { e.preventDefault(); seekTo(S[cur].at + v.currentTime + d); }
+});
+function fromHash() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  for (const [i, s] of S.entries()) {
+    if (id === s.id) return [i, 0];
+    const k = id.startsWith(s.id + '-') ? Number(id.slice(s.id.length + 1)) : 0;
+    if (Number.isInteger(k) && k > 0 && k <= s.says.length) return [i, begin(s, k - 1)];
+  }
+  return null;
+}
+addEventListener('hashchange', () => { const to = fromHash(); if (to) go(...to, playing); });
+go(...(fromHash() || [0, 0]), false);
 </script>
 </body>
 </html>
