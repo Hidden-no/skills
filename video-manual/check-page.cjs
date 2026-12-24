@@ -10,13 +10,15 @@ const three = [
   section('drop', 2, 'メモを消す', ['消したいメモを開きます。', '「削除」を押すと消えます。']),
 ];
 const many = Array.from({ length: 30 }, (_, i) => section(`s${i}`, i % 3, `用事 ${i + 1}`, ['始めます。', '終わりです。'], `まとまり ${Math.floor(i / 6) + 1}`));
+const later = [three[0], { ...three[1], file: 'videos/1.mp4?v=2' }, three[2], section('find', 0, 'メモを探す', ['言葉を入れます。', '見つかります。'])];
+const PAGES = { '/': three, '/many': many, '/later': later, '/many-later': many.map((s, i) => (i === 29 ? { ...s, id: 'extra' } : s)) };
 const html = (sections) => fs.readFileSync(template, 'utf8').replaceAll('{{TITLE}}', 'メモの使い方').replaceAll('{{COLOR}}', '#1f5fbf')
-  .replace('{{DATA}}', () => JSON.stringify({ title: 'メモの使い方', credit: '音声: VOICEVOX:ずんだもん', movie: true, questions: ['消したメモは戻せる？'], url: 'https://example.com/manual', sections }).replaceAll('<', '\\u003c'));
+  .replace('{{DATA}}', () => JSON.stringify({ title: 'メモの使い方', credit: '音声: VOICEVOX:ずんだもん', movie: true, questions: ['消したメモは戻せる？'], sections }).replaceAll('<', '\\u003c'));
 
 const TYPES = { '.mp4': 'video/mp4', '.jpg': 'image/jpeg' };
 const server = http.createServer((q, s) => {
   const { pathname } = new URL(q.url, 'http://x');
-  if (pathname === '/' || pathname === '/many') { s.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return s.end(html(pathname === '/' ? three : many)); }
+  if (PAGES[pathname]) { s.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return s.end(html(PAGES[pathname])); }
   const file = path.join(site, pathname);
   if (!fs.existsSync(file)) { s.writeHead(404); return s.end(); }
   const body = fs.readFileSync(file), range = /bytes=(\d+)-(\d*)/.exec(q.headers.range || ''), type = TYPES[path.extname(file)];
@@ -28,9 +30,9 @@ const server = http.createServer((q, s) => {
 
 let browser, base;
 const errors = [];
-async function open({ route = '/', width = 1360, height = 850, dark = false, before, setup } = {}) {
+async function open({ route = '/', width = 1360, height = 850, dark = false, before, setup, again } = {}) {
   const phone = width < 500;
-  const context = await browser.newContext({ viewport: { width, height }, hasTouch: phone, isMobile: phone, colorScheme: dark ? 'dark' : 'light', permissions: ['clipboard-read', 'clipboard-write'] });
+  const context = again?.context() || await browser.newContext({ viewport: { width, height }, hasTouch: phone, isMobile: phone, colorScheme: dark ? 'dark' : 'light', permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   if (setup) await setup(page);
@@ -162,6 +164,23 @@ const tests = {
     const other = await open({ route: '/' + new URL(link).hash });
     assert.equal(await seconds(other), 10);
   },
+  '操作バーは絵だけで、どのボタンにも名前があり、状態で変わる': async () => {
+    const page = await open();
+    const bare = await page.locator('.ctl button:not(#chap)').evaluateAll((all) => all.filter((b) => b.textContent.trim() || !b.getAttribute('aria-label') || !b.title || !b.querySelector('svg')).map((b) => b.id));
+    assert.deepEqual(bare, []);
+    assert.equal((await page.locator('#start').textContent()).trim(), '');
+    await page.getByRole('button', { name: '字幕を消す' }).click();
+    assert.equal(await page.locator('#caption').isHidden(), true);
+    await page.getByRole('button', { name: '字幕を出す' }).click();
+    await page.getByRole('button', { name: '再生の速さ（標準）' }).click();
+    await page.getByRole('menuitemradio', { name: '1.5倍' }).click();
+    await page.getByRole('button', { name: '再生の速さ（1.5倍）' }).waitFor();
+    const before = (await page.locator('#player').boundingBox()).width;
+    await page.getByRole('button', { name: '広く表示' }).click();
+    assert.ok((await page.locator('#player').boundingBox()).width > before);
+    await page.getByRole('button', { name: '元の幅に戻す' }).click();
+    assert.equal((await page.locator('#player').boundingBox()).width, before);
+  },
   'キーで操作できる': async () => {
     const page = await open();
     await page.keyboard.press('l');
@@ -209,37 +228,55 @@ const tests = {
     await page.locator('#send').click();
     await page.getByText('許可されていません').waitFor();
   },
-  'AI も保存も無い置き場所では、その部品を出さない': async () => {
+  'AI に質問できない置き場所では、その部品を出さない': async () => {
     const page = await open();
     assert.equal(await page.getByRole('tab', { name: 'AIに質問' }).count(), 0);
-    assert.equal(await page.locator('.pen').count(), 0);
   },
-  '編集できる人だけが、文の直しを保存できる': async () => {
-    const store = (can) => `(() => {
-      const docs = window.saved = new Map(); let tell = () => {};
-      const send = () => tell({ metadata: { fromCache: false }, docs: [...docs].map(([id, d]) => ({ id, data: () => d })) });
-      const doc = (p) => { const id = p.split('/')[1]; return { id, set: async (d) => { if (window.down) throw { code: 'unavailable' }; docs.set(id, d); send(); }, delete: async () => { docs.delete(id); send(); } }; };
-      const db = { doc, collection: () => ({ onSnapshot: (next) => { tell = next; setTimeout(send); return () => {}; } }) };
-      window.claude = { use: async (name) => ({ user: { canEdit: async () => ${can} }, db })[name] || null };
+  '前に見た人にだけ、新しい項目と作り直した項目の印が付き、見終わると消える': async () => {
+    const first = await open();
+    await first.waitForTimeout(200);
+    assert.equal(await first.locator('.new').count(), 0);
+    const page = await open({ route: '/later', again: first });
+    await page.locator('.new').nth(1).waitFor();
+    assert.deepEqual(await page.locator('.chapter .new').allTextContents(), ['更新', 'NEW']);
+    assert.equal(await page.locator('.chapter').nth(3).locator('.new').textContent(), 'NEW');
+    await page.screenshot({ path: path.join(shots, 'new.png') });
+    await page.locator('.chapter').nth(3).click();
+    await until(page, '見終わっても消えない', async () => (await page.locator('.chapter .new').count()) === 1);
+    const back = await open({ route: '/later', again: first });
+    await back.locator('.new').waitFor();
+    assert.deepEqual(await back.locator('.chapter .new').allTextContents(), ['更新']);
+    await back.locator('#allseen').click();
+    assert.equal(await back.locator('.new').count(), 0);
+    assert.equal(await back.locator('#news').isHidden(), true);
+  },
+  '閉じたまとまりにも、新しい項目の印が付く': async () => {
+    const first = await open({ route: '/many' });
+    await first.waitForTimeout(200);
+    const page = await open({ route: '/many-later', again: first });
+    await page.locator('summary').nth(4).locator('.new').waitFor();
+    assert.equal(await page.locator('summary .new').count(), 1);
+    await page.screenshot({ path: path.join(shots, 'new-many.png') });
+  },
+  '見た記録は、書ける人なら人ごとの場所に、書けない人ならブラウザに残る': async () => {
+    const shelf = (can) => `(() => {
+      window.claude = { use: async (name) => ({ user: { id: async () => 'u1' }, db: { doc: (p) => ({ get: async () => ({ exists: ${can}, metadata: { fromCache: false }, data: () => ({ seen: { add: 'videos/0.mp4', edit: 'videos/1.mp4', drop: 'videos/2.mp4' } }) }), set: async (d) => { if (!${can}) throw { code: 'invalid_argument' }; window.kept = [p, d]; } }) } })[name] || null };
     })()`;
-    const viewer = await open({ before: store(false) });
-    await viewer.getByRole('tab', { name: '文章で読む' }).click();
-    assert.equal(await viewer.locator('.pen').count(), 0);
-    const page = await open({ before: store(true) });
-    await page.getByRole('tab', { name: '文章で読む' }).click();
-    await page.getByRole('button', { name: '話す文「「保存」を押します。」を直す' }).click();
-    await page.fill('#to', '「保存」を押すと、終わりです。');
-    await page.evaluate(() => { window.down = true; });
-    await page.locator('#save').click();
-    await page.getByText('保存できませんでした').waitFor();
-    assert.equal(await page.locator('#to').inputValue(), '「保存」を押すと、終わりです。');
-    await page.evaluate(() => { window.down = false; });
-    await page.locator('#save').click();
-    await page.getByText('直しが 1 件あります').waitFor();
-    const [saved] = await page.evaluate(() => [...window.saved.values()]);
-    assert.deepEqual([saved.section, saved.from, saved.to], ['add', '「保存」を押します。', '「保存」を押すと、終わりです。']);
-    assert.equal(await page.locator('#caption').textContent(), '「追加」を押すと、欄が開きます。');
-    await page.screenshot({ path: path.join(shots, 'edit.png') });
+    const member = await open({ route: '/later', before: shelf(true) });
+    await member.locator('.chapter .new').nth(1).waitFor();
+    await member.locator('#allseen').click();
+    const [where, what] = await member.evaluate(() => window.kept);
+    assert.equal(where, 'data/users/u1/seen');
+    assert.equal(what.seen.find, 'videos/0.mp4');
+    const guest = await open({ before: shelf(false) });
+    await guest.waitForTimeout(200);
+    const next = await open({ route: '/later', again: guest, before: shelf(false) });
+    await next.locator('.chapter .new').nth(1).waitFor();
+  },
+  'ブラウザに記録できなければ、印を付けない': async () => {
+    const page = await open({ route: '/later', before: () => { Storage.prototype.setItem = Storage.prototype.getItem = () => { throw new Error('x'); }; } });
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator('.new').count(), 0);
   },
 };
 

@@ -53,8 +53,8 @@ h1{font-size:clamp(19px,1.9vw,26px);line-height:1.35;margin:0;font-weight:700;wo
 .ctl{display:flex;align-items:center;gap:2px;height:42px;font-size:13.5px}
 .ctl button{height:36px;min-width:38px;padding:0 7px;border-radius:10px;display:grid;place-items:center;flex:none;transition:background .15s}
 .ctl button:hover{background:#0f172a14}
-.ctl .word{padding:0 11px;font-weight:500;font-size:13px}
-#cc[aria-pressed=true]{color:var(--strong);background:color-mix(in srgb,var(--strong) 11%,transparent)}
+#cc[aria-pressed=true],#gear.on,#wide[aria-pressed=true]{color:var(--strong);background:color-mix(in srgb,var(--strong) 11%,transparent)}
+#cc[aria-pressed=true] .off{display:none}
 .vol{display:flex;align-items:center}
 .vol input{width:0;opacity:0;transition:width .2s,opacity .2s;accent-color:var(--strong);height:4px;margin:0;cursor:pointer}
 .vol:hover input,.vol input:focus-visible{width:64px;opacity:1;margin:0 8px 0 2px}
@@ -67,8 +67,8 @@ h1{font-size:clamp(19px,1.9vw,26px);line-height:1.35;margin:0;font-weight:700;wo
 .caption span{color:#fff;display:inline-block;padding:.4em .9em;border-radius:.6em;background:color-mix(in srgb,var(--dark) 72%,transparent);-webkit-backdrop-filter:var(--frost);backdrop-filter:var(--frost);font-size:clamp(13px,2.05cqw,30px);line-height:1.55;font-weight:500;text-wrap:balance}
 .mid{position:absolute;z-index:2;inset:0;display:none;place-content:center;grid-auto-flow:column;gap:28px;align-items:center;padding-bottom:70px;transition:opacity .2s;pointer-events:none}
 .mid button{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;pointer-events:auto;font-weight:500}
-.start{color:#fff;position:absolute;z-index:2;left:50%;top:46%;translate:-50% -50%;display:flex;align-items:center;gap:10px;padding:14px 26px 14px 20px;border-radius:18px;background:color-mix(in srgb,var(--accent) 84%,transparent);-webkit-backdrop-filter:var(--frost);backdrop-filter:var(--frost);font-size:17px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:inset 0 0 0 1px #ffffff33,0 14px 34px -10px color-mix(in srgb,var(--accent) 70%,transparent)}
-.start small{font-size:13.5px;font-weight:400;opacity:.85}
+.start{color:#fff;position:absolute;z-index:2;left:50%;top:46%;translate:-50% -50%;display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:color-mix(in srgb,var(--accent) 84%,transparent);-webkit-backdrop-filter:var(--frost);backdrop-filter:var(--frost);pointer-events:none;box-shadow:inset 0 0 0 1px #ffffff33,0 14px 34px -10px color-mix(in srgb,var(--accent) 70%,transparent)}
+.start svg{width:42px;height:42px;translate:1px 0}
 .bezel{position:absolute;z-index:4;top:18px;left:50%;translate:-50% 0;padding:8px 16px;border-radius:12px;font-size:14px;font-weight:500;pointer-events:none;opacity:0;white-space:nowrap}
 .pop{position:absolute;z-index:4;right:14px;bottom:116px;width:190px;max-height:calc(100% - 130px);overflow:auto;padding:6px;border-radius:16px;background:#ffffffc7;font-size:13.5px}
 .pop p{margin:0;padding:4px 10px 8px;font-size:13px;opacity:.75}
@@ -94,7 +94,8 @@ h1{font-size:clamp(19px,1.9vw,26px);line-height:1.35;margin:0;font-weight:700;wo
 .many details{border-bottom:1px solid var(--line)}
 .many>li:last-child details{border:0}
 .many details ol{list-style:none;margin:0;padding:0 0 10px}
-.many summary{position:sticky;top:0;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) auto 20px;gap:10px;align-items:center;padding:13px 10px;background:var(--card);cursor:pointer;font-weight:700;list-style:none}
+.many summary{position:sticky;top:0;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) repeat(3,auto);gap:10px;align-items:center;padding:13px 10px;background:var(--card);cursor:pointer;font-weight:700;list-style:none}
+.many summary small{grid-column:3}.many summary .new{grid-column:2;grid-row:1;margin:0}.many summary svg{grid-column:4}
 .many summary::-webkit-details-marker{display:none}
 .many summary small{font-weight:500;font-size:13px;color:var(--sub)}
 .many summary svg{width:18px;height:18px;color:var(--sub);transition:transform .15s}.many details[open] summary svg{transform:rotate(180deg)}
@@ -119,19 +120,10 @@ h1{font-size:clamp(19px,1.9vw,26px);line-height:1.35;margin:0;font-weight:700;wo
 .head{padding:14px 10px 4px;font-weight:700}
 .line{display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px;width:100%;padding:8px 10px;border-radius:8px;text-align:left;line-height:1.6;align-items:start}
 .line time{color:var(--strong);font-size:13px;line-height:24px;font-weight:700;font-variant-numeric:tabular-nums}
-.text{display:flex;flex-direction:column;min-height:0;flex:1}
-.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
-.pen{width:36px;height:36px;margin-top:4px;border-radius:10px;display:grid;place-items:center;color:var(--sub)}.pen svg{width:17px;height:17px}
-.pen:hover{background:var(--tint);color:var(--strong)}
-.mark{display:block;width:fit-content;margin-top:4px;padding:1px 8px;border-radius:6px;background:#fff3d6;color:#7a4d00;font-size:12px;font-weight:500}
-.wait{padding:12px 14px;border-top:1px solid var(--line);font-size:13.5px;line-height:1.6}
-.wait p{margin:0}.wait button{margin-top:8px;height:38px;padding:0 14px;border-radius:10px;background:var(--accent);color:#fff;font-weight:600}
-.head .pen{margin:-8px -10px 0 0}
-#fix label{display:block;margin:14px 0 0;font-size:13.5px;font-weight:600}
-#fix textarea{display:block;width:100%;margin-top:6px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;font-weight:400;resize:vertical}
-#fix p{margin:10px 0 0;font-size:13.5px;color:var(--sub);line-height:1.6}#fix p:empty{display:none}#fix .bad{color:#b3261e}
-.done{display:flex;gap:8px;margin-top:18px}.done button{height:42px;padding:0 16px;border-radius:10px;font-weight:600;font-size:14px}
-#save{background:var(--accent);color:#fff}#undo{border:1px solid var(--line)}
+.new{display:inline-block;margin-left:7px;padding:1px 7px;border-radius:6px;background:var(--accent);color:#fff;font-size:11px;line-height:17px;font-weight:600;letter-spacing:.02em;vertical-align:1px;white-space:nowrap}
+.new.redo{background:var(--tint);color:var(--strong)}
+.news{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);font-size:13px;color:var(--sub)}
+.news button{color:var(--strong);font-weight:500;padding:4px 0}
 dialog{border:0;border-radius:16px;padding:22px 24px;width:min(480px,calc(100vw - 32px));background:var(--card);color:var(--ink)}dialog::backdrop{background:#0b0f16a0}
 dialog h2{font-size:17px;margin:0 0 14px}
 .copy{display:flex;gap:8px}
@@ -150,7 +142,7 @@ dialog label{display:flex;gap:10px;align-items:center;margin:16px 0 0}dialog lab
 .page{grid-template-columns:minmax(0,1fr);padding:0 0 40px;grid-template-rows:none}
 .screen{position:sticky;top:0;z-index:10}.player{border-radius:0;max-height:60vh}
 .info,.side{grid-column:1;grid-row:auto;margin-inline:16px}.panel{position:static;max-height:none;margin-top:18px}#wide{display:none}}
-@media(max-width:560px){.under{inset:auto 6px 6px;padding:2px 6px}.ctl #chap{display:none}.tip{width:150px}.ctl .word{padding:0 9px}.player:not(.idle) .caption{bottom:88px}.pop{bottom:86px}.info small{flex-basis:100%}}
+@media(max-width:560px){.under{inset:auto 6px 6px;padding:2px 6px}.ctl #chap{display:none}.tip{width:150px}.player:not(.idle) .caption{bottom:88px}.pop{bottom:86px}.info small{flex-basis:100%}}
 @media(hover:none){.mid{display:grid}.player:not(.idle) .caption{display:none}.vol input,#play,#next{display:none!important}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -163,7 +155,7 @@ dialog label{display:flex;gap:10px;align-items:center;margin:16px 0 0}dialog lab
   <video playsinline preload="auto"></video><video playsinline preload="auto"></video>
   <div class="caption" id="caption"><span></span></div>
   <div class="mid"><button id="m-back" aria-label="10秒戻る">−10</button><button id="m-play"></button><button id="m-next" aria-label="10秒進む">+10</button></div>
-  <div class="start" id="start"><svg viewBox="0 0 24 24"><path class="solid" d="M8 5.5v13L18.5 12z"/></svg>再生する<small id="length"></small></div>
+  <div class="start" id="start"><svg viewBox="0 0 24 24"><path class="solid" d="M8 5.5v13L18.5 12z"/></svg></div>
   <div class="bezel" id="bezel"></div>
   <div class="pop" id="pop" role="menu" hidden></div>
   <div class="under">
@@ -171,15 +163,14 @@ dialog label{display:flex;gap:10px;align-items:center;margin:16px 0 0}dialog lab
     <div class="ctl"><button id="play"></button><button id="next" title="次の項目（Ctrl + →）" aria-label="次の項目"><svg viewBox="0 0 24 24"><path class="solid" d="M6 6.5v11l8.5-5.5z"/><path d="M18 6.5v11"/></svg></button>
       <div class="vol"><button id="mute"></button><input id="volume" type="range" min="0" max="1" step="0.05" aria-label="音量"></div>
       <span class="time" id="time"></span><button id="chap" title="目次を見る"></button><span class="gap"></span>
-      <button class="word" id="cc" title="字幕（C）">字幕</button><button class="word" id="gear" title="再生の速さ" aria-label="再生の速さ" aria-haspopup="menu"></button><button class="word" id="wide" title="広く表示（T）">広く</button>
+      <button id="cc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5h11a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H12l-4 3.5v-3.5H6.5a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3zM7.5 9h9M7.5 12.5h5"/><path class="off" d="M3.5 21L20.5 2.5"/></svg></button><button id="gear" aria-haspopup="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 18.5a9 9 0 1 1 13 0M12 13l4-4.5"/><circle class="solid" cx="12" cy="13" r="1"/></svg></button><button id="wide"></button>
       <button id="full" title="全画面（F）" aria-label="全画面"><svg viewBox="0 0 24 24"><path d="M9.5 14.5L4.5 19.5M4.5 15v4.5H9M14.5 9.5l5-5M15 4.5h4.5V9"/></svg></button></div>
   </div>
 </div></div>
 <div class="info"><p id="desc" hidden></p><small id="note"></small><button class="act" id="share"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/></svg>リンクを送る</button><a class="act" id="movie" href="movie.mp4" hidden><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></svg>動画を保存</a></div>
-<aside class="side"><div class="panel"><div class="tabs" role="tablist"><button role="tab" id="t-ch" aria-selected="true">目次</button><button role="tab" id="t-tx" aria-selected="false">文章で読む</button><button role="tab" id="t-ai" aria-selected="false" hidden>AIに質問</button></div><ol class="list" id="chapters"></ol><div class="text" id="text" hidden><ol class="list" id="lines"></ol><div class="wait" id="wait" hidden><p></p><button id="request"></button></div></div><div class="ask" id="ask" hidden><div class="talk" id="talk" aria-live="polite"></div><form class="write" id="write"><input id="question" placeholder="例: 間違えたときは？" aria-label="AIに質問する" autocomplete="off" maxlength="500"><button id="send">聞く</button></form></div></div></aside>
+<aside class="side"><div class="panel"><div class="tabs" role="tablist"><button role="tab" id="t-ch" aria-selected="true">目次</button><button role="tab" id="t-tx" aria-selected="false">文章で読む</button><button role="tab" id="t-ai" aria-selected="false" hidden>AIに質問</button></div><div class="news" id="news" hidden><span></span><button id="allseen">すべて見たことにする</button></div><ol class="list" id="chapters"></ol><ol class="list" id="lines" hidden></ol><div class="ask" id="ask" hidden><div class="talk" id="talk" aria-live="polite"></div><form class="write" id="write"><input id="question" placeholder="例: 間違えたときは？" aria-label="AIに質問する" autocomplete="off" maxlength="500"><button id="send">聞く</button></form></div></div></aside>
 </div>
 <dialog id="sheet"><button class="close" id="shut" aria-label="閉じる">×</button><h2>リンクを送る</h2><div class="copy"><input id="url" readonly aria-label="リンク"><button id="copy">コピー</button></div><label><input type="checkbox" id="from"><span id="fromtext"></span></label></dialog>
-<dialog id="fix"><button class="close" id="quit" aria-label="閉じる">×</button><h2></h2><label><span id="kind"></span><textarea id="to" rows="4" maxlength="400"></textarea></label><label>作り直すときのメモ（読み方など、なくてもよい）<textarea id="memo" rows="2" maxlength="400" placeholder="例: 「行」は「ぎょう」と読む"></textarea></label><p id="was"></p><p>動画の声と字幕は、作り直すまで元の文のままです。</p><p class="bad" id="bad" role="alert"></p><div class="done"><button id="save">保存する</button><button id="undo">直しを取り消す</button></div></dialog>
 <script type="application/json" id="data">{{DATA}}</script>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -189,6 +180,7 @@ v.style.zIndex = 1; back.style.zIndex = 0;
 const ICON = {
   play: '<path class="solid" d="M8 5.5v13L18.5 12z"/>', pause: '<path stroke-width="4" d="M8.5 7v10M15.5 7v10"/>', again: '<path d="M5 12a7 7 0 1 0 2.5-5.3M7 3v4h4"/>',
   loud: '<path d="M4 10v4h3.5L12 18V6l-4.5 4zM15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/>', mute: '<path d="M4 10v4h3.5L12 18V6l-4.5 4zM16 10l4.5 4M20.5 10L16 14"/>',
+  widen: '<path d="M3.5 6v12M20.5 6v12M10 12H6.5M8.5 9.5L6 12l2.5 2.5M14 12h3.5M15.5 9.5L18 12l-2.5 2.5"/>', narrow: '<path d="M3.5 6v12M20.5 6v12M6 12h4M8 9.5l2.5 2.5L8 14.5M18 12h-4M16 9.5L13.5 12l2.5 2.5"/>',
 };
 const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
 const make = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -265,8 +257,6 @@ function start() {
 }
 
 function thumb(s, k) { const w = make('span', null, 'thumb'), e = make('img'); e.alt = ''; e.loading = 'lazy'; e.src = s.stills[k]; w.append(e, make('i')); return w; }
-const spots = [];
-function editable(row, s, from, kind) { spots.push({ row, s, from, kind, text: row.querySelector('span:last-child') }); }
 const many = S.length > 8 || S.some((s) => s.group);
 $('chapters').classList.toggle('many', many);
 function shelf(i) {
@@ -287,13 +277,13 @@ S.forEach((s, i) => {
   else { const label = make('span'); label.append(make('strong', s.title), make('time', `${mmss(s.at)} から　${Math.round(s.duration)}秒`)); b.append(thumb(s, s.says.length - 1), label); }
   b.onclick = () => jump(i, 0);
   li.append(b); shelf(i).append(li);
-  const head = make('li', null, 'head'); head.append(make('span', s.title)); editable(head, s, s.title, '項目の題'); $('lines').append(head);
+  $('lines').append(make('li', s.title, 'head'));
   s.says.forEach((say, k) => {
     const row = make('li'), line = make('button', null, 'line');
     line.dataset.key = `${i}-${k}`;
     line.append(make('time', mmss(s.at + begin(s, k))), make('span', say));
     line.onclick = () => jump(i, k);
-    row.append(line); editable(row, s, say, '話す文'); $('lines').append(row);
+    row.append(line); $('lines').append(row);
   });
   const seg = make('i'); seg.append(make('u'), make('b'));
   seg.style.left = `calc(${s.at / total * 100}% + ${i ? 2 : 0}px)`;
@@ -301,10 +291,9 @@ S.forEach((s, i) => {
   seek.append(seg);
 });
 $('note').textContent = `${S.map((s) => s.updated).sort().at(-1).replaceAll('-', '/')} に更新　${data.credit}`;
-$('length').textContent = mmss(total);
 if (data.description) { $('desc').hidden = false; $('desc').textContent = data.description; }
 seek.setAttribute('aria-valuemax', Math.round(total));
-if (data.movie) { $('movie').hidden = false; $('movie').download = data.title + '.mp4'; }
+if (data.movie && window.parent === window) { $('movie').hidden = false; $('movie').download = data.title + '.mp4'; }
 
 function go(i, t, play) {
   playing = play;
@@ -358,6 +347,7 @@ function draw() {
     const done = clamp((at - S[i].at) / S[i].duration, 0, 1), load = i < cur || ready.get(S[i].file)?.startsWith('blob:') ? 1 : i === cur && !waiting && v.buffered.length ? v.buffered.end(v.buffered.length - 1) / S[i].duration : 0;
     e.children[0].style.width = load * 100 + '%'; e.children[1].style.width = done * 100 + '%';
   });
+  if (playing && !waiting && t > s.duration * 0.9) saw(s);
   $('chapters').querySelectorAll('.chapter i').forEach((e, i) => { e.style.width = i === cur ? t / s.duration * 100 + '%' : 0; });
   $('dot').style.left = at / total * 100 + '%';
   seek.setAttribute('aria-valuenow', Math.round(at));
@@ -384,15 +374,18 @@ for (const e of [v, back]) {
 let rate = store.get('rate', 1), captions = store.get('captions', true);
 function setRate(x) { rate = x; for (const e of [v, back]) e.playbackRate = e.defaultPlaybackRate = x; store.set('rate', x); speed(); bezel('速さ ' + pace(x)); }
 const pace = (x) => (x === 1 ? '標準' : x + '倍');
-const speed = () => { $('gear').textContent = rate === 1 ? '速さ' : pace(rate); };
+const name = (id, text) => { $(id).title = text; $(id).setAttribute('aria-label', text); };
+const speed = () => { $('gear').classList.toggle('on', rate !== 1); name('gear', `再生の速さ（${pace(rate)}）`); };
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
-function setCaptions(on) { captions = on; $('caption').hidden = !on; $('cc').setAttribute('aria-pressed', on); store.set('captions', on); }
+function setCaptions(on) { captions = on; $('caption').hidden = !on; $('cc').setAttribute('aria-pressed', on); name('cc', on ? '字幕を消す（C）' : '字幕を出す（C）'); store.set('captions', on); }
 function sound() { const quiet = v.muted || !v.volume; $('mute').innerHTML = icon(quiet ? 'mute' : 'loud'); $('mute').title = quiet ? '音を出す（M）' : '音を消す（M）'; $('mute').setAttribute('aria-label', $('mute').title); $('volume').value = v.muted ? 0 : v.volume; }
 function setVolume(x) { v.volume = back.volume = clamp(Math.round(x * 100) / 100, 0, 1); v.muted = back.muted = false; store.set('volume', v.volume); sound(); }
 function mute() { v.muted = back.muted = !v.muted; if (!v.muted && !v.volume) v.volume = back.volume = 0.5; sound(); }
 v.volume = back.volume = store.get('volume', 1); sound(); setCaptions(captions); speed();
 
-const widen = () => { const on = document.body.classList.toggle('wide'); $('wide').textContent = on ? '戻す' : '広く'; draw(); };
+const widen = () => { const on = document.body.classList.toggle('wide'); wider(on); draw(); };
+function wider(on) { $('wide').innerHTML = icon(on ? 'narrow' : 'widen'); $('wide').setAttribute('aria-pressed', on); name('wide', on ? '元の幅に戻す（T）' : '広く表示（T）'); }
+wider(false);
 const isFull = () => document.fullscreenElement || document.documentElement.classList.contains('full');
 async function full() {
   if (document.fullscreenElement) return document.exitFullscreen();
@@ -448,7 +441,7 @@ seek.onpointerleave = () => { if (drag == null) unhover(); };
 
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { $('pop').hidden = $('hits').hidden = true; document.documentElement.classList.remove('full'); return; }
-  if ($('sheet').open || $('fix').open || e.altKey || e.metaKey || e.target.closest('input:not([type=range]),textarea')) return;
+  if ($('sheet').open || e.altKey || e.metaKey || e.target.closest('input:not([type=range])')) return;
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (e.ctrlKey) { const by = { ArrowRight: 1, ArrowLeft: -1 }[key]; if (by) { e.preventDefault(); chapter(by); } return; }
   const inside = e.target.closest('.player') || e.target === document.body;
@@ -464,9 +457,10 @@ addEventListener('keydown', (e) => {
   e.preventDefault(); act(); wake();
 });
 
-const TABS = { ch: 'chapters', tx: 'text', ai: 'ask' };
+const TABS = { ch: 'chapters', tx: 'lines', ai: 'ask' };
 function tab(which) {
   for (const [k, id] of Object.entries(TABS)) { $('t-' + k).setAttribute('aria-selected', k === which); $(id).hidden = k !== which; }
+  news();
   follow();
 }
 for (const k of Object.keys(TABS)) $('t-' + k).onclick = () => tab(k);
@@ -568,70 +562,39 @@ function search() {
 $('find').oninput = $('find').onfocus = search;
 $('search').onsubmit = (e) => { e.preventDefault(); $('hits').querySelector('.toask,.hit')?.click(); $('find').blur(); };
 
-const hash = (t) => { let h = 2166136261; for (const c of new TextEncoder().encode(t)) h = Math.imul(h ^ c, 16777619); return (h >>> 0).toString(36); };
-let edits = null, spot = null;
-const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z"/></svg>';
-async function openEdits() {
-  const user = await window.claude?.use?.('user');
-  if (!(await user?.canEdit())) return;
-  const db = await window.claude.use('db');
-  if (!db) return;
-  for (const x of spots) {
-    x.doc = db.doc(`edits/${x.s.id}-${hash(x.kind + x.from)}`);
-    x.pen = make('button', null, 'pen');
-    x.pen.innerHTML = PEN; x.pen.title = '直す'; x.pen.setAttribute('aria-label', `${x.kind}「${x.from}」を直す`);
-    x.pen.onclick = () => fix(x);
-    x.pen.hidden = true;
-    x.row.classList.add('row'); x.row.append(x.pen);
+const SEEN = 'seen-' + data.title;
+let seen = store.get(SEEN, null), shelfOf = null;
+const early = new Set();
+const state = (s) => (!seen || seen[s.id] === s.file ? '' : seen[s.id] ? '更新' : 'NEW');
+function news() {
+  const marks = S.map(state), count = (x) => marks.filter((m) => m === x).length, badge = (m, text = m) => make('span', text, m === '更新' ? 'new redo' : 'new');
+  $('chapters').querySelectorAll('.new').forEach((e) => e.remove());
+  $('chapters').querySelectorAll('.chapter').forEach((b, i) => { if (marks[i]) b.querySelector('strong').append(badge(marks[i])); });
+  for (const box of $('chapters').querySelectorAll('details')) {
+    const inside = [...box.querySelectorAll('.chapter .new')];
+    if (inside.length) box.querySelector('small').before(Object.assign(badge(inside.every((e) => e.textContent === '更新') ? '更新' : 'NEW'), { title: `${inside.length}項目` }));
   }
-  const say = (t) => { $('wait').hidden = false; $('wait').firstElementChild.textContent = t; $('request').hidden = true; };
-  const slow = setTimeout(() => say('保存した直しを、まだ読み込めていません。'), 10000);
-  db.collection('edits').onSnapshot((snap) => {
-    if (snap.metadata.fromCache && !edits) return;
-    clearTimeout(slow);
-    edits = new Map(snap.docs.map((d) => [d.id, d.data()]));
-    showEdits();
-  }, () => { clearTimeout(slow); say('保存した直しを読み込めませんでした。ページを開き直してください。'); for (const x of spots) x.pen.hidden = true; });
+  $('news').hidden = $('chapters').hidden || !marks.some(Boolean);
+  $('news').firstElementChild.textContent = [count('NEW') && `新しい項目 ${count('NEW')}`, count('更新') && `更新 ${count('更新')}`].filter(Boolean).join('、');
 }
-const edited = (x) => { const e = edits?.get(x.doc.id); return e && e.from === x.from ? e : null; };
-function showEdits() {
-  let count = 0;
-  for (const x of spots) {
-    const e = edited(x);
-    x.pen.hidden = false;
-    x.text.textContent = e ? e.to : x.from;
-    if (e) { count++; x.text.append(make('small', '動画に入れる前の直し', 'mark')); }
-  }
-  $('wait').hidden = !count;
-  $('wait').firstElementChild.textContent = `直しが ${count} 件あります。見る人には、動画を作り直すまで元の文が出ます。`;
-  $('request').hidden = false; $('request').textContent = '作り直しを頼む文をコピー';
+function remember(list) {
+  for (const s of list) seen[s.id] = s.file;
+  store.set(SEEN, seen);
+  shelfOf?.set({ seen }).catch(() => { shelfOf = null; });
+  news();
 }
-function fix(x) {
-  spot = x;
-  const e = edited(x);
-  $('fix').querySelector('h2').textContent = x.kind === '項目の題' ? '題を直す' : '文を直す';
-  $('kind').textContent = x.kind; $('to').value = e ? e.to : x.from; $('memo').value = e?.memo || '';
-  $('was').textContent = e ? `元の文: ${x.from}` : ''; $('undo').hidden = !e; $('bad').textContent = '';
-  $('fix').showModal();
+function saw(s) { if (!seen) early.add(s); else if (state(s)) remember([s]); }
+$('allseen').onclick = () => remember(S);
+async function openSeen() {
+  const user = await window.claude?.use?.('user'), id = await user?.id(), db = id && await window.claude.use('db');
+  const doc = db && db.doc(`data/users/${id}/seen`), snap = await doc?.get();
+  if (!snap || (!snap.exists && snap.metadata.fromCache)) return;
+  const kept = snap.exists ? snap.data().seen : null;
+  shelfOf = doc;
+  if (kept) seen = { ...seen, ...kept, ...Object.fromEntries(S.filter((s) => seen?.[s.id] === s.file).map((s) => [s.id, s.file])) };
 }
-async function send(act) {
-  $('save').disabled = $('undo').disabled = true; $('bad').textContent = '';
-  try { await act(); $('fix').close(); } catch { $('bad').textContent = '保存できませんでした。書いた文はそのまま残っています。少し待ってから、もう一度押してください。'; }
-  $('save').disabled = $('undo').disabled = false;
-}
-$('save').onclick = () => {
-  const to = $('to').value.trim().replace(/\s*\n\s*/g, ''), memo = $('memo').value.trim();
-  if (!to) { $('bad').textContent = '文が空です。文を消したいときは、元の文を残して、メモに「この文を消す」と書いてください。'; return; }
-  if (to === spot.from && !memo) { if (edited(spot)) send(() => spot.doc.delete()); else $('fix').close(); return; }
-  send(() => spot.doc.set({ section: spot.s.id, kind: spot.kind, from: spot.from, to, memo, at: new Date().toISOString() }));
-};
-$('undo').onclick = () => send(() => spot.doc.delete());
-$('quit').onclick = () => $('fix').close();
-$('request').onclick = async () => {
-  const text = `操作マニュアル「${data.title}」に保存された直しを台本に入れて、変わった項目の動画を作り直して。${data.url ? '\n' + data.url : ''}`;
-  try { await navigator.clipboard.writeText(text); $('request').textContent = 'コピーしました。Claude に貼ってください'; } catch { $('request').textContent = 'コピーできませんでした'; }
-};
-openEdits().catch(() => {});
+news();
+openSeen().catch(() => {}).then(() => { const first = !seen; if (first) seen = {}; if (first || shelfOf || early.size) remember(first ? S : [...early]); else news(); });
 
 function link() { const k = stepAt(S[cur], pos()); $('url').value = location.href.split('#')[0] + ($('from').checked ? `#${S[cur].id}-${k + 1}` : ''); }
 $('share').onclick = () => { $('from').checked = false; $('fromtext').textContent = `いまの場面（${mmss(now())}）から始める`; link(); $('copy').textContent = 'コピー'; $('sheet').showModal(); };
