@@ -181,6 +181,37 @@ const tests = {
     await page.getByRole('button', { name: '元の幅に戻す' }).click();
     assert.equal((await page.locator('#player').boundingBox()).width, before);
   },
+  '大きい画面では、触らなければ、再生中も停止中も操作バーが消え、動かすと戻る': async () => {
+    const hidden = async (page, what) => until(page, `${what}に操作バーが消えない`, async () => (await page.locator('.under').evaluate((e) => getComputedStyle(e).opacity)) === '0', 5000);
+    const shown = async (page, what) => until(page, `${what}に操作バーが戻らない`, async () => (await page.locator('.under').evaluate((e) => getComputedStyle(e).opacity)) === '1', 2000);
+    const blocked = () => { Element.prototype.requestFullscreen = async () => { throw new Error('x'); }; };
+    for (const [size, id, before] of [['全画面', '#full'], ['全画面を使えない置き場所', '#full', blocked], ['広く表示', '#wide']]) {
+      const page = await open({ before });
+      await page.locator('#gear').click();
+      await page.getByRole('menuitemradio', { name: '0.5倍' }).click();
+      await play(page);
+      await page.locator(id).click();
+      await hidden(page, `${size}の再生中`);
+      await page.mouse.move(500, 300);
+      await shown(page, `${size}でマウスを動かしたとき`);
+      await page.locator('#play').click();
+      assert.match(await button(page), /^再生/);
+      await hidden(page, `${size}の停止中`);
+      await page.keyboard.press('k');
+      await shown(page, `${size}でキーを押したとき`);
+      assert.match(await button(page), /^一時停止/);
+      await hidden(page, `${size}でボタンのあとにキーを押した再生中`);
+      await page.close();
+    }
+  },
+  '元の大きさで止めているあいだは、操作バーが残る': async () => {
+    const page = await open();
+    await play(page);
+    await moves(page, 1, '始まらない');
+    await page.locator('#play').click();
+    await page.waitForTimeout(3200);
+    assert.equal(await page.locator('.under').evaluate((e) => getComputedStyle(e).opacity), '1');
+  },
   'キーで操作できる': async () => {
     const page = await open();
     await page.keyboard.press('l');

@@ -322,7 +322,12 @@ let bez;
 function bezel(text) { const b = $('bezel'); b.textContent = text; bez?.cancel(); bez = b.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: 900 }); }
 
 let timer;
-const rest = () => { if (playing && !drag && $('pop').hidden && !player.querySelector('.under :focus-visible')) player.classList.add('idle'); };
+const large = () => isFull() || document.body.classList.contains('wide');
+function rest() {
+  if (!playing && (!started || !large() || over())) return;
+  if (drag != null || !$('pop').hidden) { wake(); return; }
+  player.classList.add('idle');
+}
 function wake() { player.classList.remove('idle'); clearTimeout(timer); timer = setTimeout(rest, 2600); }
 
 function draw() {
@@ -383,15 +388,16 @@ function setVolume(x) { v.volume = back.volume = clamp(Math.round(x * 100) / 100
 function mute() { v.muted = back.muted = !v.muted; if (!v.muted && !v.volume) v.volume = back.volume = 0.5; sound(); }
 v.volume = back.volume = store.get('volume', 1); sound(); setCaptions(captions); speed();
 
-const widen = () => { const on = document.body.classList.toggle('wide'); wider(on); draw(); };
+const widen = () => { const on = document.body.classList.toggle('wide'); wider(on); wake(); draw(); };
 function wider(on) { $('wide').innerHTML = icon(on ? 'narrow' : 'widen'); $('wide').setAttribute('aria-pressed', on); name('wide', on ? '元の幅に戻す（T）' : '広く表示（T）'); }
 wider(false);
 const isFull = () => document.fullscreenElement || document.documentElement.classList.contains('full');
 async function full() {
   if (document.fullscreenElement) return document.exitFullscreen();
-  if (isFull()) return document.documentElement.classList.remove('full');
-  try { await player.requestFullscreen(); } catch { document.documentElement.classList.add('full'); }
+  if (isFull()) { document.documentElement.classList.remove('full'); wake(); return; }
+  try { await player.requestFullscreen(); } catch { document.documentElement.classList.add('full'); wake(); }
 }
+document.addEventListener('fullscreenchange', wake);
 
 $('play').onclick = $('m-play').onclick = toggle;
 $('m-back').onclick = () => skip(-10); $('m-next').onclick = () => skip(10);
@@ -410,7 +416,8 @@ addEventListener('pointerdown', (e) => { if (!e.target.closest('#pop,#gear')) $(
 const surface = (e) => !e.composedPath().some((x) => x.matches?.('.under,.pop,button'));
 let tapped = 0, touch = false, single;
 player.onpointerdown = (e) => { touch = e.pointerType === 'touch'; };
-player.onpointermove = (e) => { if (e.pointerType !== 'touch') wake(); };
+let spot = '';
+player.onpointermove = (e) => { const at = `${e.screenX},${e.screenY}`; if (e.pointerType !== 'touch' && at !== spot) wake(); spot = at; };
 player.onpointerleave = (e) => { if (e.pointerType !== 'touch') rest(); };
 player.onclick = (e) => {
   if (!surface(e)) { wake(); return; }
@@ -419,7 +426,7 @@ player.onclick = (e) => {
   tapped = e.timeStamp;
   if (quick && (side < 0.4 || side > 0.6)) { clearTimeout(single); skip(side < 0.5 ? -10 : 10); return; }
   if (!started) { toggle(); return; }
-  single = setTimeout(() => { if (player.classList.contains('idle')) wake(); else if (playing) player.classList.add('idle'); }, 260);
+  single = setTimeout(() => { if (player.classList.contains('idle')) wake(); else rest(); }, 260);
 };
 player.ondblclick = (e) => { if (surface(e) && !touch) full(); };
 
@@ -434,12 +441,13 @@ function hover(e) {
 }
 const unhover = () => { $('tip').hidden = true; seek.querySelectorAll('i').forEach((b) => b.classList.remove('on')); };
 seek.onpointerdown = (e) => { e.preventDefault(); drag = pick(e); seek.classList.add('drag'); seek.setPointerCapture(e.pointerId); hover(e); draw(); };
-seek.onpointermove = (e) => { wake(); hover(e); if (drag != null) { drag = pick(e); draw(); } };
+seek.onpointermove = (e) => { hover(e); if (drag != null) { drag = pick(e); draw(); } };
 seek.onpointerup = (e) => { if (drag == null) return; const to = pick(e); drag = null; seek.classList.remove('drag'); started = true; seekTo(to); if (e.pointerType === 'touch') unhover(); };
 seek.onpointercancel = () => { drag = null; seek.classList.remove('drag'); unhover(); draw(); };
 seek.onpointerleave = () => { if (drag == null) unhover(); };
 
 addEventListener('keydown', (e) => {
+  if (e.target.closest('.player') || e.target === document.body) wake();
   if (e.key === 'Escape') { $('pop').hidden = $('hits').hidden = true; document.documentElement.classList.remove('full'); return; }
   if ($('sheet').open || e.altKey || e.metaKey || e.target.closest('input:not([type=range])')) return;
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
