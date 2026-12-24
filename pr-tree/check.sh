@@ -52,22 +52,26 @@ git rm -q src/pages/old.ts
 printf 'x\n' >>src/app.ts
 save feature
 same '足す・動かす・消す' "$("$tree" main)" 'src/
-├─ lib/b.ts              lib/a.ts から改名: （役割）
+├─ lib/b.ts              🚚 lib/a.ts から: （役割）
 ├─ pages/
-│  ├─ old.ts             消した: （役割）
-│  └─ orders/            足した: （役割）
+│  ├─ old.ts             🗑️ （役割）
+│  └─ orders/            🆕 （役割）
 │     ├─ api.ts          （役割）
 │     ├─ orders.test.ts  （役割）
 │     └─ ui/
 │        ├─ list.ts      （役割）
 │        └─ row.ts       （役割）
-└─ shared/date.ts        pages/home/ から移動: （役割）'
+└─ shared/date.ts        🚚 pages/home/ から: （役割）
+
+🆕 追加（フォルダなら中身も）  🚚 移動・改名  🗑️ 削除'
 same '下のフォルダからでも同じ' "$(cd src/lib && "$tree" main)" "$("$tree" main)"
 same 'pathspec で除く' "$("$tree" main ':!*.test.ts' ':!src/pages/orders/ui' ':!src/lib')" 'src/
 ├─ pages/
-│  ├─ old.ts         消した: （役割）
-│  └─ orders/api.ts  足した: （役割）
-└─ shared/date.ts    pages/home/ から移動: （役割）'
+│  ├─ old.ts         🗑️ （役割）
+│  └─ orders/api.ts  🆕 （役割）
+└─ shared/date.ts    🚚 pages/home/ から: （役割）
+
+🆕 追加（フォルダなら中身も）  🚚 移動・改名  🗑️ 削除'
 
 git checkout -q main
 put src/later.ts
@@ -80,19 +84,23 @@ git rm -rq legacy
 mkdir -p lib/parts
 git mv parts/{1,2,3,4,5}.ts lib/parts/
 save folders
-same 'まとめて動かした・消したフォルダは1行' "$("$tree" main)" 'legacy/     消した（5ファイル）: （役割）
+same 'まとめて動かした・消したフォルダは1行' "$("$tree" main)" 'legacy/     🗑️ 5ファイル: （役割）
 
-lib/parts/  parts/ から移動（5ファイル）: （役割）'
+lib/parts/  🚚 parts/ から 5ファイル: （役割）
+
+🚚 移動・改名  🗑️ 削除'
 
 git checkout -qb names edit
 put docs/日本語.md docs/ab.md 'docs/a b.md' NOTE.md
 save names
-same '日本語と空白のある名前も、列が揃う' "$("$tree" main)" 'NOTE.md       足した: （役割）
+same '日本語と空白のある名前も、列が揃う' "$("$tree" main)" 'NOTE.md       🆕 （役割）
 
-docs/         足した: （役割）
+docs/         🆕 （役割）
 ├─ a b.md     （役割）
 ├─ ab.md      （役割）
-└─ 日本語.md  （役割）'
+└─ 日本語.md  （役割）
+
+🆕 追加（フォルダなら中身も）'
 
 fails '無い向き先' "$tree" origin/none
 fails '引数が無い' "$tree"

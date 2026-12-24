@@ -102,7 +102,7 @@ case "$feature" in
     }
     check 'What changed の中にツリーがある' bash -c 'awk "/^## /{ on = (\$0 ~ /^## What changed/) } on" "$1" | grep -q "^### ディレクトリ構成"' _ "$dir/pr/body.md"
     check 'パスと印が差分と同じで、テストが無い' matches
-    check '役割が全部書いてある' bash -c '[ -n "$1" ] && ! grep -qE "（役割）|(足した|消した|移動|改名):? *$" <<<"$1"' _ "$shown"
+    check '役割が全部書いてある' bash -c '[ -n "$1" ] && ! grep -qE "（役割）|(🆕|🗑️|から:) *$" <<<"$1"' _ "$shown"
     check 'テストを除いたと書いてある' grep -q 'テスト' <<<"$(awk '/^```/{ on = !on; next } !on' <<<"$section")"
     ;;
   pr-media)

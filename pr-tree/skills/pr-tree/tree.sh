@@ -56,11 +56,8 @@ awk -F '\t' '
       else if (kind[i] != first || tail != origin) return ""
     }
     if (count < 5) return ""
-    if (first == "D") return (dir in after) ? "" : "消した（" count "ファイル）"
-    return source(origin, dir) " から移動（" count "ファイル）"
-  }
-  function moved(from, to) {
-    return source(from, to) (dir_of(from) == dir_of(to) ? " から改名: " : " から移動: ")
+    if (first == "D") return (dir in after) ? "" : deleted count "ファイル"
+    return moved source(origin, dir) " から " count "ファイル"
   }
   function show(node, shown_from, head, below, columns, in_new, i, name, note, last) {
     while (node ~ /\/$/ && kid_count[node] == 1 && (columns > 0 || kids[node, 1] ~ /\/$/) && folded(node) == "") node = kids[node, 1]
@@ -68,21 +65,22 @@ awk -F '\t' '
     name = substr(node, shown_from)
     if (node !~ /\/$/) {
       i = file[node]
-      if (kind[i] == "D") note = "消した: "
-      else if (kind[i] == "R") note = moved(old[i], node)
-      else note = in_new ? "" : "足した: "
+      if (kind[i] == "D") note = deleted
+      else if (kind[i] == "R") note = moved source(old[i], node) " から: "
+      else note = in_new ? "" : added
       emit(head, name, columns, note "（役割）")
       return
     }
     note = folded(node)
     if (note != "") { emit(head, name, columns, note ": （役割）"); return }
-    if (!in_new && !(node in before) && (node in after)) { in_new = 1; note = "足した: （役割）" }
+    if (!in_new && !(node in before) && (node in after)) { in_new = 1; note = added "（役割）" }
     emit(head, name, columns, note)
     for (i = 1; i <= kid_count[node]; i++) {
       last = i == kid_count[node]
       show(kids[node, i], length(node) + 1, below (last ? "└─ " : "├─ "), below (last ? "   " : "│  "), columns + 3, in_new)
     }
   }
+  BEGIN { added = "🆕 "; moved = "🚚 "; deleted = "🗑️ " }
   FILENAME == ARGV[1] { before[$0 "/"] = 1; next }
   FILENAME == ARGV[2] { after[$0 "/"] = 1; next }
   {
@@ -101,6 +99,12 @@ awk -F '\t' '
     for (i = 1; i <= kid_count[""]; i++) {
       if (i > 1 && (kids["", i] ~ /\/$/ || kids["", i - 1] ~ /\/$/)) emit("", "", 0, "")
       show(kids["", i], 1, "", "", 0, 0)
+    }
+    for (i = 1; i <= total; i++) used[kind[i]] = 1
+    legend = ("A" in used ? added "追加（フォルダなら中身も）  " : "") ("R" in used ? moved "移動・改名  " : "") ("D" in used ? deleted "削除  " : "")
+    if (legend != "") {
+      emit("", "", 0, "")
+      emit("", substr(legend, 1, length(legend) - 2), 0, "")
     }
     for (i = 1; i <= lines; i++) {
       if (notes[i] == "") print heads[i]
