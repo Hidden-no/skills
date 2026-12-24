@@ -24,9 +24,11 @@ const machine = `${process.platform}-${process.arch}`;
 if (!fs.existsSync(python) || !fs.existsSync(model(conf.voice.model))) { console.error('音声の用意が無い。先に setup.mjs を実行する'); process.exit(1); }
 
 const app = await import(pathToFileURL(path.join(root, 'app.mjs')));
-const sections = await Promise.all(conf.sections.map(async (id) => {
+const list = conf.sections.flatMap((x) => (typeof x === 'string' ? [{ id: x }] : x.sections.map((id) => ({ id, group: x.title }))));
+const known = (id) => list.some((x) => x.id === id);
+const sections = await Promise.all(list.map(async ({ id, group }) => {
   const file = path.join(root, 'sections', id + '.mjs');
-  return { ...(await import(pathToFileURL(file))).default, id, source: fs.readFileSync(file, 'utf8') };
+  return { ...(await import(pathToFileURL(file))).default, id, group, source: fs.readFileSync(file, 'utf8') };
 }));
 
 function differs(a, b) {
@@ -74,7 +76,7 @@ for (const s of sections) {
   console.log(`${changed.includes(s) ? '●' : '○'} ${s.id}: ${why.join('、') || '変わりなし'}`);
 }
 if (broken) { console.log('操作できない手順があるので、動画は作らない。'); process.exit(1); }
-if (mode === 'check') process.exit(changed.length || Object.keys(state).some((id) => !conf.sections.includes(id)) ? 3 : 0);
+if (mode === 'check') process.exit(changed.length || Object.keys(state).some((id) => !known(id)) ? 3 : 0);
 
 const save = () => {
   write(path.join(root, 'state.json'), Object.fromEntries(Object.entries(state).sort()));
@@ -105,7 +107,6 @@ for (const s of all ? sections : [...changed, ...missing]) {
   save();
 }
 
-const known = (id) => conf.sections.includes(id);
 for (const id of Object.keys(state)) if (!known(id)) delete state[id];
 for (const id of Object.keys(takes)) if (!known(id)) delete takes[id];
 for (const file of fs.readdirSync(shots)) if (!known(file.replace(/-\d+\.png$/, ''))) fs.rmSync(path.join(shots, file));
@@ -113,8 +114,8 @@ for (const file of fs.readdirSync(path.join(site, 'videos'))) if (!Object.values
 save();
 
 const data = {
-  title: conf.title, credit: conf.voice.credit, color: conf.color || '#1f5fbf', movie: true, description: conf.description,
-  sections: sections.map((s) => ({ id: s.id, title: s.title, file: 'videos/' + takes[s.id].video, stills: s.steps.map((_, i) => `videos/${takes[s.id].video.slice(0, -4)}-${i + 1}.jpg`), duration: takes[s.id].duration, starts: takes[s.id].starts, high: takes[s.id].high, updated: state[s.id].updated, says: s.steps.map((step) => step.say) })),
+  title: conf.title, credit: conf.voice.credit, color: conf.color || '#1f5fbf', movie: true, description: conf.description, questions: conf.questions,
+  sections: sections.map((s) => ({ id: s.id, title: s.title, group: s.group, file: 'videos/' + takes[s.id].video, stills: s.steps.map((_, i) => `videos/${takes[s.id].video.slice(0, -4)}-${i + 1}.jpg`), duration: takes[s.id].duration, starts: takes[s.id].starts, high: takes[s.id].high, updated: state[s.id].updated, says: s.steps.map((step) => step.say) })),
 };
 await movie(app.chromium, app.launchOptions, data, site, work);
 const escape = (text) => text.replace(/[&<]/g, (c) => ({ '&': '&amp;', '<': '&lt;' })[c]);
