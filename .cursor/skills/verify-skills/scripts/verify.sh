@@ -52,6 +52,13 @@ fi
 record pr-format "$root/pr-format/check.sh" "$installed/pr-format"
 record pr-why "$root/pr-why/check.sh" "$installed/pr-why"
 record pr-media "$root/pr-media/check.sh" "$installed/create-pr-media-skill"
+if ! command -v ffmpeg >/dev/null 2>&1; then
+  skip video-manual 'ffmpeg が無い'
+elif ! NODE_PATH="${NODE_PATH:-}:$(npm root -g)" node -e 'require.resolve("playwright")' 2>/dev/null; then
+  skip video-manual 'playwright が無い'
+else
+  record video-manual "$root/video-manual/check.sh" "$installed/create-video-manual"
+fi
 
 note "result: $result"
 printf 'evidence %s\n' "$evidence"
