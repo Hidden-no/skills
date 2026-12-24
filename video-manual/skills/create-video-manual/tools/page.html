@@ -9,7 +9,6 @@
 :root{color-scheme:light;--accent:{{COLOR}};--bg:color-mix(in oklab,var(--accent) 5%,#fafafa);--card:#fff;--ink:#1a2029;--sub:#5a6472;--line:#e4e7ec;--tint:color-mix(in oklab,var(--accent) 12%,#fff);--strong:var(--accent);--dark:color-mix(in oklab,var(--accent) 14%,#10141b);--frost:blur(22px) saturate(1.7);--pane:#ffffffa8;--edge:inset 0 0 0 1px #ffffff8c,0 0 0 1px #0f172a0d,0 10px 30px -8px #0f172a38}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html{scrollbar-gutter:stable}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,system-ui,sans-serif;overflow-x:clip}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
@@ -28,9 +27,9 @@ h1{font-size:clamp(19px,1.9vw,26px);line-height:1.35;margin:0;font-weight:700;wo
 .none{padding:8px;color:var(--sub)}
 .thumb{display:block;position:relative;border-radius:6px;overflow:hidden;border:1px solid var(--line)}.thumb img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
 .thumb i{position:absolute;left:0;bottom:0;height:4px;width:0;background:var(--accent)}
-.page{display:grid;grid-template-columns:minmax(0,1fr) 380px;column-gap:28px;max-width:1640px;margin:0 auto;padding:0 28px 48px;align-items:start;grid-template-rows:auto 1fr}
+.page{display:grid;grid-template-columns:minmax(0,1fr) 380px;column-gap:28px;max-width:1640px;margin:0 auto;padding:0 28px 20px;align-items:start;grid-template-rows:auto 1fr}
 .screen,.info{grid-column:1}.side{grid-column:2;grid-row:1/span 2}
-.player{position:relative;aspect-ratio:16/9;max-height:calc(100vh - 160px);background:var(--tint);border-radius:16px;overflow:hidden;color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:manipulation;width:100%;container-type:inline-size;box-shadow:0 0 0 1px #0f172a0f,0 24px 48px -24px #0f172a47}
+.player{position:relative;aspect-ratio:16/9;max-height:max(220px,calc(100vh - var(--top,82px) - var(--info,58px) - 20px));background:var(--tint);border-radius:16px;overflow:hidden;color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:manipulation;width:100%;container-type:inline-size;box-shadow:0 0 0 1px #0f172a0f,0 24px 48px -24px #0f172a47}
 .player:focus-visible{outline:0}
 .player video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
 .player.idle{cursor:none}
@@ -66,8 +65,8 @@ h1{font-size:clamp(19px,1.9vw,26px);line-height:1.35;margin:0;font-weight:700;wo
 .caption.high,.player:not(.idle) .caption.high{bottom:auto;top:18px}
 .caption span{color:#fff;display:inline-block;padding:.4em .9em;border-radius:.6em;background:color-mix(in srgb,var(--dark) 72%,transparent);-webkit-backdrop-filter:var(--frost);backdrop-filter:var(--frost);font-size:clamp(13px,2.05cqw,30px);line-height:1.55;font-weight:500;text-wrap:balance}
 .mid{position:absolute;z-index:2;inset:0;display:none;place-content:center;grid-auto-flow:column;gap:28px;align-items:center;padding-bottom:70px;transition:opacity .2s;pointer-events:none}
-.mid button{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;pointer-events:auto;font-weight:500}
-.start{color:#fff;position:absolute;z-index:2;left:50%;top:46%;translate:-50% -50%;display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:color-mix(in srgb,var(--accent) 84%,transparent);-webkit-backdrop-filter:var(--frost);backdrop-filter:var(--frost);pointer-events:none;box-shadow:inset 0 0 0 1px #ffffff33,0 14px 34px -10px color-mix(in srgb,var(--accent) 70%,transparent)}
+.mid button{width:64px;height:52px;border-radius:16px;display:grid;place-items:center;pointer-events:auto;font-weight:500}
+.start{color:#fff;position:absolute;z-index:2;left:50%;top:46%;translate:-50% -50%;display:grid;place-items:center;width:108px;height:70px;border-radius:20px;background:color-mix(in srgb,var(--accent) 84%,transparent);-webkit-backdrop-filter:var(--frost);backdrop-filter:var(--frost);pointer-events:none;box-shadow:inset 0 0 0 1px #ffffff33,0 14px 34px -10px color-mix(in srgb,var(--accent) 70%,transparent)}
 .start svg{width:42px;height:42px;translate:1px 0}
 .bezel{position:absolute;z-index:4;top:18px;left:50%;translate:-50% 0;padding:8px 16px;border-radius:12px;font-size:14px;font-weight:500;pointer-events:none;opacity:0;white-space:nowrap}
 .pop{position:absolute;z-index:4;right:14px;bottom:116px;width:190px;max-height:calc(100% - 130px);overflow:auto;padding:6px;border-radius:16px;background:#ffffffc7;font-size:13.5px}
@@ -79,8 +78,8 @@ h1{font-size:clamp(19px,1.9vw,26px);line-height:1.35;margin:0;font-weight:700;wo
 .info small{font-size:13.5px;color:var(--sub);margin-right:auto}
 .act{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 16px 0 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:500;font-size:13.5px;text-decoration:none}
 .act:hover{border-color:var(--strong);color:var(--strong)}.act svg{width:20px;height:20px}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;max-height:min(760px,calc(100vh - 40px));position:sticky;top:20px}
-.tabs{display:flex;padding:0 8px;border-bottom:1px solid var(--line)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;max-height:max(300px,calc(100vh - var(--top,82px) - 20px))}
+.tabs{flex:none;display:flex;padding:0 8px;border-bottom:1px solid var(--line)}
 .tabs button{padding:15px 12px 12px;border-bottom:2px solid transparent;color:var(--sub);font-weight:500}
 .tabs button[aria-selected=true]{border-color:var(--strong);color:var(--ink)}
 .list{overflow:auto;list-style:none;margin:0;padding:8px;position:relative;scrollbar-width:thin}
@@ -101,7 +100,7 @@ h1{font-size:clamp(19px,1.9vw,26px);line-height:1.35;margin:0;font-weight:700;wo
 .many summary svg{width:18px;height:18px;color:var(--sub);transition:transform .15s}.many details[open] summary svg{transform:rotate(180deg)}
 .many .here:not([open]) summary{color:var(--strong)}
 .ask{display:flex;flex-direction:column;min-height:0;flex:1}
-.talk{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px;min-height:220px;scrollbar-width:thin}
+.talk{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px;min-height:120px;scrollbar-width:thin}
 .talk p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
 .talk .hint{color:var(--sub);font-size:14px}
 .talk .mine{align-self:flex-end;max-width:88%;padding:8px 14px;border-radius:12px;background:var(--tint)}
@@ -122,7 +121,7 @@ h1{font-size:clamp(19px,1.9vw,26px);line-height:1.35;margin:0;font-weight:700;wo
 .line time{color:var(--strong);font-size:13px;line-height:24px;font-weight:700;font-variant-numeric:tabular-nums}
 .new{display:inline-block;margin-left:7px;padding:1px 7px;border-radius:6px;background:var(--accent);color:#fff;font-size:11px;line-height:17px;font-weight:600;letter-spacing:.02em;vertical-align:1px;white-space:nowrap}
 .new.redo{background:var(--tint);color:var(--strong)}
-.news{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);font-size:13px;color:var(--sub)}
+.news{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);font-size:13px;color:var(--sub)}
 .news button{color:var(--strong);font-weight:500;padding:4px 0}
 dialog{border:0;border-radius:16px;padding:22px 24px;width:min(480px,calc(100vw - 32px));background:var(--card);color:var(--ink)}dialog::backdrop{background:#0b0f16a0}
 dialog h2{font-size:17px;margin:0 0 14px}
@@ -133,7 +132,7 @@ dialog label{display:flex;gap:10px;align-items:center;margin:16px 0 0}dialog lab
 .close{float:right;width:40px;height:40px;margin:-8px -10px 0 0;border-radius:10px;font-size:20px}
 .wide .page{max-width:none;row-gap:0}
 .wide .screen{grid-column:1/-1}.wide .player{height:min(calc(100vh - 150px),56.25vw);max-height:none;aspect-ratio:auto}
-.wide .side{grid-row:2;margin-top:16px}
+.wide .side{grid-row:2;margin-top:16px}.wide .panel{max-height:none}
 .full .player,.player:fullscreen{position:fixed;inset:0;z-index:50;width:100%;height:100%;max-height:none;border-radius:0;aspect-ratio:auto}
 .full .player,.player:fullscreen{background:var(--dark)}
 .full{overflow:hidden}
@@ -141,7 +140,7 @@ dialog label{display:flex;gap:10px;align-items:center;margin:16px 0 0}dialog lab
 .bar{padding:14px 16px;flex-wrap:wrap}.search{flex:1 1 260px}
 .page{grid-template-columns:minmax(0,1fr);padding:0 0 40px;grid-template-rows:none}
 .screen{position:sticky;top:0;z-index:10}.player{border-radius:0;max-height:60vh}
-.info,.side{grid-column:1;grid-row:auto;margin-inline:16px}.panel{position:static;max-height:none;margin-top:18px}#wide{display:none}}
+.info,.side{grid-column:1;grid-row:auto;margin-inline:16px}.panel{max-height:none;margin-top:18px}#wide{display:none}}
 @media(max-width:560px){.under{inset:auto 6px 6px;padding:2px 6px}.ctl #chap{display:none}.tip{width:150px}.player:not(.idle) .caption{bottom:88px}.pop{bottom:86px}.info small{flex-basis:100%}}
 @media(hover:none){.mid{display:grid}.player:not(.idle) .caption{display:none}.vol input,#play,#next{display:none!important}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -177,6 +176,8 @@ const $ = (id) => document.getElementById(id);
 const data = JSON.parse($('data').textContent), S = data.sections, player = $('player'), seek = $('seek');
 let [v, back] = player.querySelectorAll('video'), waiting = null, fading = null;
 v.style.zIndex = 1; back.style.zIndex = 0;
+const room = new ResizeObserver(() => { for (const [name, e] of [['--top', document.querySelector('.bar')], ['--info', document.querySelector('.info')]]) document.documentElement.style.setProperty(name, e.offsetHeight + 'px'); });
+room.observe(document.querySelector('.bar')); room.observe(document.querySelector('.info'));
 const ICON = {
   play: '<path class="solid" d="M8 5.5v13L18.5 12z"/>', pause: '<path stroke-width="4" d="M8.5 7v10M15.5 7v10"/>', again: '<path d="M5 12a7 7 0 1 0 2.5-5.3M7 3v4h4"/>',
   loud: '<path d="M4 10v4h3.5L12 18V6l-4.5 4zM15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/>', mute: '<path d="M4 10v4h3.5L12 18V6l-4.5 4zM16 10l4.5 4M20.5 10L16 14"/>',

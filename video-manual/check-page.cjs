@@ -303,6 +303,35 @@ const tests = {
     assert.ok(first.includes('100\tまとまり 17\t通知を止める') && !first.includes('ここから始めます'));
     assert.ok(second.includes('199\t通知を止める') && second.includes('名簿を書き出します') && second.length < 3000, String(second.length));
   },
+  'どのタブを開いても、ページは画面に収まり、欄の中だけがスクロールする': async () => {
+    const spill = (page) => page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+    for (const [route, width, height] of [['/', 1360, 850], ['/huge', 1360, 850], ['/huge', 1100, 560], ['/huge', 1920, 1000]]) {
+      const page = await open({ route, width, height, before: () => { window.claude = { use: async (name) => (name === 'sample' ? async () => ({ text: '長い答えです。'.repeat(300) }) : null) }; } });
+      for (const name of ['文章で読む', '目次', 'AIに質問']) {
+        await page.getByRole('tab', { name }).click();
+        assert.ok(await spill(page) <= 0, `${name}で ${await spill(page)}px はみ出す（${width}×${height}）`);
+      }
+      await page.fill('#question', '長い答え');
+      await page.locator('#send').click();
+      await page.getByText('長い答えです。').waitFor();
+      assert.ok(await spill(page) <= 0, `答えのあとにはみ出す（${width}×${height}）`);
+      assert.ok(await page.locator('#send').evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight));
+      await page.getByRole('tab', { name: '文章で読む' }).click();
+      if (route === '/huge') assert.ok(await page.locator('#lines').evaluate((e) => e.scrollHeight > e.clientHeight));
+      await page.screenshot({ path: path.join(shots, `fit-${width}x${height}.png`) });
+      await page.close();
+    }
+    const wide = await open({ route: '/huge' });
+    await wide.locator('#wide').click();
+    await wide.getByRole('tab', { name: '文章で読む' }).click();
+    assert.ok(await wide.locator('#lines').evaluate((e) => e.scrollHeight <= e.clientHeight), '広く表示で、スクロールが二重になる');
+  },
+  '文章で読む欄は、話している文を追う': async () => {
+    const page = await open({ route: '/huge' });
+    await page.getByRole('tab', { name: '文章で読む' }).click();
+    await edge(page, 6);
+    await until(page, '話している文が欄の中に見えない', async () => page.evaluate(() => { const a = document.querySelector('#lines [aria-current=true]').getBoundingClientRect(), b = document.querySelector('#lines').getBoundingClientRect(); return document.querySelector('#lines').scrollTop > 100 && a.top >= b.top && a.bottom <= b.bottom; }));
+  },
   'AI に質問できない置き場所では、その部品を出さない': async () => {
     const page = await open();
     assert.equal(await page.getByRole('tab', { name: 'AIに質問' }).count(), 0);
