@@ -9,7 +9,7 @@ const three = [
   section('edit', 1, 'メモを直す', ['直したいメモを押します。', '書き直して、閉じます。']),
   section('drop', 2, 'メモを消す', ['消したいメモを開きます。', '「削除」を押すと消えます。']),
 ];
-const many = Array.from({ length: 30 }, (_, i) => section(`s${i}`, i % 3, `用事 ${i + 1}`, ['始めます。', '終わりです。'], `まとまり ${Math.floor(i / 6) + 1}`));
+const many = Array.from({ length: 30 }, (_, i) => section(`s${i}`, i % 3, `用事 ${i + 1}`, ['始めます。', '終わりです。'], `まとまり ${Math.floor(i / 6) + 1}`)).map((s, i) => ({ ...s, stills: s.stills.map((e) => `${e}?m=${i}`) }));
 const huge = Array.from({ length: 120 }, (_, i) => section(`h${i}`, i % 3, i === 99 ? '通知を止める' : `用事 ${i + 1}`, i === 70 ? ['名簿を書き出します。', '終わりです。'] : ['ここから始めます。'.repeat(14), '終わりです。'], `まとまり ${Math.floor(i / 6) + 1}`)).map((s, i) => ({ ...s, file: `${s.file}?h=${i}` }));
 const long = many.map((s) => ({ ...s, duration: 200 }));
 const later = [three[0], { ...three[1], file: 'videos/1.mp4?v=2' }, three[2], section('find', 0, 'メモを探す', ['言葉を入れます。', '見つかります。'])];
@@ -243,7 +243,11 @@ const tests = {
     const page = await open({ route: '/many' });
     assert.equal(await page.locator('details').count(), 5);
     assert.equal(await page.locator('details[open]').count(), 1);
+    const drawn = (n) => page.locator('details').nth(n).locator('.thumb img').evaluateAll((all) => all.filter((e) => e.naturalWidth && e.clientWidth > 60).length);
+    await until(page, '開いたまとまりに画像が出ない', async () => (await drawn(0)) === 6);
+    assert.equal(await drawn(3), 0);
     await page.locator('summary').nth(3).click();
+    await until(page, 'あとで開いたまとまりに画像が出ない', async () => (await drawn(3)) === 6);
     await page.getByRole('button', { name: '用事 20' }).click();
     assert.equal(await page.locator('[aria-current=true] strong').first().textContent(), '用事 20');
     await page.screenshot({ path: path.join(shots, 'many.png') });

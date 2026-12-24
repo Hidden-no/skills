@@ -89,8 +89,8 @@ h1{font-size:clamp(19px,1.9vw,26px);line-height:1.35;margin:0;font-weight:700;wo
 .chapter time{color:var(--sub);font-size:13px;font-variant-numeric:tabular-nums}
 .chapter i{position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--accent)}
 .many{padding:0 8px 8px}
-.many .chapter{grid-template-columns:minmax(0,1fr) auto;padding:9px 10px;position:relative;overflow:hidden}
-.many .chapter strong{font-size:14px;font-weight:500}.many [aria-current=true] strong{font-weight:700}
+.many .chapter{grid-template-columns:84px minmax(0,1fr);gap:10px;padding:6px 8px}
+.many .chapter strong{font-size:14px;font-weight:500;line-height:1.4}.many [aria-current=true] strong{font-weight:700}
 .many details{border-bottom:1px solid var(--line)}
 .many>li:last-child details{border:0}
 .many details ol{list-style:none;margin:0;padding:0 0 10px}
@@ -279,8 +279,9 @@ function shelf(i) {
 }
 S.forEach((s, i) => {
   const li = make('li'), b = make('button', null, 'chapter');
-  if (many) b.append(make('strong', s.title), make('time', mmss(s.at)), make('i'));
-  else { const label = make('span'); label.append(make('strong', s.title), make('time', `${mmss(s.at)} から　${Math.round(s.duration)}秒`)); b.append(thumb(s, s.says.length - 1), label); }
+  const label = make('span');
+  label.append(make('strong', s.title), make('time', `${mmss(s.at)} から　${Math.round(s.duration)}秒`));
+  b.append(thumb(s, s.says.length - 1), label);
   b.onclick = () => jump(i, 0);
   li.append(b); shelf(i).append(li);
   $('lines').append(make('li', s.title, 'head'));
