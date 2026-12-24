@@ -125,12 +125,12 @@ const server = http.createServer((q, s) => {
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   assert.equal(await page.locator('.chapter').count(), 2);
-  const label = await page.locator('.chapter time').nth(1).textContent();
+  const label = await page.locator('.chapter time').nth(1).textContent().then((t) => t.split(' ')[0]);
   assert.match(label, /^0:0[1-9]$/);
   await page.locator('.chapter').nth(1).click();
   assert.match(await page.locator('#time').textContent(), new RegExp('^' + label));
   assert.equal(await page.locator('.chapter').nth(1).getAttribute('aria-current'), 'true');
-  assert.match(await page.locator('#credit').textContent(), /VOICEVOX:ずんだもん/);
+  assert.match(await page.locator('#note').textContent(), /VOICEVOX:ずんだもん/);
   await page.fill('#find', '保存');
   assert.equal(await page.locator('.hit').count(), 1);
   await browser.close();

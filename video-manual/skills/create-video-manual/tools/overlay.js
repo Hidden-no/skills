@@ -53,13 +53,20 @@
       ring.animate([{ transform: 'scale(.3)', opacity: 1 }, { transform: 'scale(1)', opacity: 1, offset: 0.6 }, { transform: 'scale(1.1)', opacity: 0 }], { duration: 700 }).onfinish = () => ring.remove();
     },
     frame(box) {
-      root?.querySelector('[data-frame]')?.remove();
-      if (!box) return;
+      const old = root?.querySelector('[data-frame]');
+      if (!box) {
+        if (!old) return;
+        delete old.dataset.frame;
+        old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).onfinish = () => old.remove();
+        return;
+      }
       front();
-      const frame = el(`position:absolute;left:${box.x - 6}px;top:${box.y - 6}px;width:${box.width + 12}px;height:${box.height + 12}px;box-sizing:border-box;border-radius:10px;border:3px solid #e0533d;box-shadow:0 0 0 4000px rgba(15,23,42,.38)`);
+      const frame = old || el('position:absolute;box-sizing:border-box;border-radius:10px;border:3px solid #e0533d;box-shadow:0 0 0 4000px rgba(15,23,42,.38);transition:left .4s,top .4s,width .4s,height .4s');
+      Object.assign(frame.style, { left: `${box.x - 6}px`, top: `${box.y - 6}px`, width: `${box.width + 12}px`, height: `${box.height + 12}px` });
+      if (old) return;
       frame.dataset.frame = '';
       root.prepend(frame);
-      frame.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
+      frame.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
     },
   };
 })();

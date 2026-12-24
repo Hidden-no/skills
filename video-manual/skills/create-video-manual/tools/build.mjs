@@ -119,5 +119,5 @@ const data = {
 await movie(app.chromium, app.launchOptions, data, site, work);
 const escape = (text) => text.replace(/[&<]/g, (c) => ({ '&': '&amp;', '<': '&lt;' })[c]);
 const page = fs.readFileSync(tool('page.html'), 'utf8');
-fs.writeFileSync(path.join(site, 'index.html'), page.replaceAll('{{TITLE}}', () => escape(conf.title)).replace('{{DATA}}', () => JSON.stringify(data).replaceAll('<', '\\u003c')));
+fs.writeFileSync(path.join(site, 'index.html'), page.replaceAll('{{TITLE}}', () => escape(conf.title)).replace('{{COLOR}}', () => data.color).replace('{{DATA}}', () => JSON.stringify(data).replaceAll('<', '\\u003c')));
 console.log(`できた: ${path.join(site, 'index.html')}`);

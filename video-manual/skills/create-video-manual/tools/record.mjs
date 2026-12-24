@@ -37,6 +37,7 @@ function hands(page, live, seen = () => {}) {
     if (live) {
       const visible = await target.evaluate((e) => new Promise((done) => new IntersectionObserver(([x]) => done(x.intersectionRatio > 0.99)).observe(e)));
       if (!visible) {
+        await overlay('frame', null);
         await target.evaluate((e) => e.scrollIntoView({ behavior: 'smooth', block: 'center' }));
         await wait(600);
       }
@@ -56,7 +57,7 @@ function hands(page, live, seen = () => {}) {
       return goTo(target, tries - 1);
     }
   };
-  const press = async (target) => { await goTo(target); await overlay('click'); await wait(250); };
+  const press = async (target) => { await overlay('frame', null); await goTo(target); await overlay('click'); await wait(250); };
   return {
     overlay, show, wait,
     async click(target) { await press(target); await target.click(); },
@@ -128,9 +129,9 @@ export async function record(app, section, voices, dir) {
     for (const [i, step] of section.steps.entries()) {
       const t = Date.now();
       starts.push(t / 1000 - frames[0].at);
+      if (!step.do) await ui.overlay('frame', null);
       await act(step, i, { page, ui, voiceMs: voices[i].ms });
       await page.waitForTimeout(Math.max(0, voices[i].ms - (Date.now() - t)) + GAP_MS);
-      await ui.overlay('frame', null);
     }
     await page.waitForTimeout(TAIL_MS);
     end = Date.now() / 1000 - frames[0].at;
