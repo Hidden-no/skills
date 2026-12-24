@@ -113,11 +113,11 @@ for (const file of fs.readdirSync(path.join(site, 'videos'))) if (!Object.values
 save();
 
 const data = {
-  title: conf.title, credit: conf.voice.credit, color: conf.color || '#1f5fbf', movie: true,
-  sections: sections.map((s) => ({ id: s.id, title: s.title, file: 'videos/' + takes[s.id].video, stills: s.steps.map((_, i) => `videos/${takes[s.id].video.slice(0, -4)}-${i + 1}.jpg`), duration: takes[s.id].duration, starts: takes[s.id].starts, updated: state[s.id].updated, says: s.steps.map((step) => step.say) })),
+  title: conf.title, credit: conf.voice.credit, color: conf.color || '#1f5fbf', movie: true, description: conf.description,
+  sections: sections.map((s) => ({ id: s.id, title: s.title, file: 'videos/' + takes[s.id].video, stills: s.steps.map((_, i) => `videos/${takes[s.id].video.slice(0, -4)}-${i + 1}.jpg`), duration: takes[s.id].duration, starts: takes[s.id].starts, high: takes[s.id].high, updated: state[s.id].updated, says: s.steps.map((step) => step.say) })),
 };
 await movie(app.chromium, app.launchOptions, data, site, work);
 const escape = (text) => text.replace(/[&<]/g, (c) => ({ '&': '&amp;', '<': '&lt;' })[c]);
 const page = fs.readFileSync(tool('page.html'), 'utf8');
-fs.writeFileSync(path.join(site, 'index.html'), page.replaceAll('{{TITLE}}', () => escape(conf.title)).replace('{{COLOR}}', () => data.color).replace('{{DATA}}', () => JSON.stringify(data).replaceAll('<', '\\u003c')));
+fs.writeFileSync(path.join(site, 'index.html'), page.replaceAll('{{TITLE}}', () => escape(conf.title)).replace('{{DATA}}', () => JSON.stringify(data).replaceAll('<', '\\u003c')));
 console.log(`できた: ${path.join(site, 'index.html')}`);

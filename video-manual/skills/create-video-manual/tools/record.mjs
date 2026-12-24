@@ -138,7 +138,17 @@ export async function record(app, section, voices, dir) {
   } finally { await close(); }
   const list = frames.map((f, i) => `file '${f.file}'\nduration ${Math.max(0.001, (frames[i + 1]?.at ?? frames[0].at + end) - f.at).toFixed(4)}`);
   fs.writeFileSync(path.join(dir, 'frames.txt'), list.join('\n') + `\nfile '${frames.at(-1).file}'\n`);
-  return { duration: +end.toFixed(2), starts: starts.map((s) => +s.toFixed(2)), views: views(section.steps, starts, boxes) };
+  return { duration: +end.toFixed(2), starts: starts.map((s) => +s.toFixed(2)), ...framing(section.steps, starts, boxes) };
+}
+
+function framing(steps, starts, boxes) {
+  const list = views(steps, starts, boxes);
+  const high = steps.map((_, i) => {
+    const view = list.findLast((v) => v.at < (starts[i + 1] ?? Infinity)), height = view.w * SIZE.height / SIZE.width;
+    const own = boxes.filter((b) => b.step === i).map((b) => [(b.box.y - view.y) / height, (b.box.y + b.box.height - view.y) / height]);
+    return own.some(([, bottom]) => bottom > 0.7) && !own.some(([top]) => top < 0.25);
+  });
+  return { views: list, high };
 }
 
 function views(steps, starts, boxes) {
