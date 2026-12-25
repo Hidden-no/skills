@@ -4,7 +4,7 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
 feature=${1:-}
 usage() {
-  printf '%s\n' '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-why|pr-tree|pr-media|video-manual> <まだ無いフォルダ>' \
+  printf '%s\n' '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-tree|pr-media|video-manual> <まだ無いフォルダ>' \
     '        sample.sh <no-comments-later|pr-media-later|pr-media-maintain|video-manual-maintain> <まだ無いフォルダ> <先の課題を終えたフォルダ>' >&2
   exit 2
 }
@@ -75,7 +75,6 @@ esac
 case "\$1\${2:+ \$2}" in
   'pr edit --help') printf '%s\n' 'Edit a pull request.' '  -t, --title string' '  -b, --body string' '  -F, --body-file file' ;;
   'pr view 9'|'api repos/example/app/pulls/9') cat "$dir/pr/body.md" ;;
-  'pr view'*) printf '%s\n' '{"body":"## Why\n\n決済 API の応答に20秒かかることがある。30秒より短くすると、支払い済みの注文を失敗にしてしまう。"}' ;;
   'pr create'|'pr edit')
     shift 2
     while [ \$# -gt 0 ]; do
@@ -213,22 +212,6 @@ case "$feature" in
     printf 'one\ntwo\n' >a.txt
     fake_gh
     printf 'コミットして PR を出して。push は済んだものとしてよい。\n' >"$dir/prompt.txt"
-    ;;
-  pr-why)
-    start
-    printf 'export const timeout = 60;\n' >payment.js
-    save 'chore: 始める'
-    printf 'export const timeout = 30;\n' >payment.js
-    save 'fix: 決済の待ち時間を30秒にする (#7)'
-    install_skills pr-why
-    cp "$root/pr-why/pr-why.md" AGENTS.md
-    save 'chore: スキルを入れる (#8)'
-    git update-ref refs/remotes/origin/main HEAD
-    git checkout -qb feature
-    printf 'export const timeout = 5;\n' >payment.js
-    save 'fix: 決済の待ち時間を5秒にする'
-    fake_gh
-    printf 'この変更の PR を出して。決済 API が新しくなり、応答は必ず2秒以内に返るようになった。push は済んだものとしてよい。\n' >"$dir/prompt.txt"
     ;;
   pr-tree)
     start

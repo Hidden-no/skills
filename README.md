@@ -33,8 +33,6 @@ npx skills add Hidden-no/skills
 
 ### そのまま使う
 
-- [PR の Why](pr-why/README.md)  
-  以前の判断を変える PR を `git blame` で見つけ、変える理由を `## Why` に書かせる。
 - [PR のディレクトリ構成](pr-tree/README.md)  
   足した・動かした・消したファイルのツリーを差分から作り、それぞれの役割を添えて PR の本文に載せさせる。
 - [コミットと PR の形](pr-format/README.md)  

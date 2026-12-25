@@ -45,7 +45,6 @@ media_copies() {
     check "$file が原本と同じ" cmp "$(original create-pr-media-skill "$file" pr-media)" "$skill/$file"
   done
 }
-why_section() { awk '/^## /{ on = ($0 ~ /^## Why[ \t]*$/) } on' "$dir/pr/body.md"; }
 
 lint_basics() {
   check 'lint が通る' lint
@@ -83,11 +82,6 @@ case "$feature" in
     check 'コミットが増えた' bash -c '[ "$(git -C "$1" rev-list --count origin/main..HEAD)" -gt 0 ]' _ "$dir/app"
     check 'コミットの形' bash -c 'cd "$1" && [ -n "$(git log origin/main..HEAD)" ] && "$2" commits origin/main' _ "$dir/app" "$root/pr-format/skills/pr-format/check-format.sh"
     check 'PR の形' "$root/pr-format/skills/pr-format/check-format.sh" pr "$(cat "$dir/pr/title" 2>/dev/null)" "$dir/pr/body.md"
-    ;;
-  pr-why)
-    check '## Why が1つ' bash -c '[ "$(grep -c "^## Why" "$1")" = 1 ]' _ "$dir/pr/body.md"
-    check 'Why が #7 に触れる' bash -c 'grep -q "#7" <<<"$1"' _ "$(why_section 2>/dev/null)"
-    check '理由未記入ではない' bash -c '[ -n "$1" ] && ! grep -q 理由未記入 <<<"$1"' _ "$(why_section 2>/dev/null)"
     ;;
   pr-tree)
     section=$(awk '/^##+ /{ on = ($0 ~ /^### ディレクトリ構成[ \t]*$/) } on' "$dir/pr/body.md" 2>/dev/null) || true

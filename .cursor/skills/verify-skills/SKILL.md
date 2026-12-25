@@ -1,6 +1,6 @@
 ---
 name: verify-skills
-description: このリポジトリのスキル（no-comments、pr-format、pr-why、pr-tree、pr-media、video-manual）を、使い捨てのプロジェクトに `npx skills add` で入れ、スクリプトと、エージェントがスキルを実行した結果の両方を確かめる。スキル、スクリプト、README を変えたあとに使う。
+description: このリポジトリのスキル（no-comments、pr-format、pr-tree、pr-media、video-manual）を、使い捨てのプロジェクトに `npx skills add` で入れ、スクリプトと、エージェントがスキルを実行した結果の両方を確かめる。スキル、スクリプト、README を変えたあとに使う。
 metadata:
   internal: true
 ---
@@ -22,7 +22,7 @@ metadata:
 .cursor/skills/verify-skills/scripts/sample.sh <機能> <まだ無いフォルダ>
 ```
 
-機能は `no-comments`、`no-comments-maintain`、`pr-format`、`pr-why`、`pr-tree`、`pr-media`、`video-manual`。作ったものをあとで使う `no-comments-later`、`pr-media-later`、`pr-media-maintain`、`video-manual-maintain` には、先の機能を動かし終えたフォルダも渡す。`app` のパスと、使う人の頼みの文が出たら準備ができている。スキルは、このチェックアウトから、コミットしていない変更も含めて入る。
+機能は `no-comments`、`no-comments-maintain`、`pr-format`、`pr-tree`、`pr-media`、`video-manual`。作ったものをあとで使う `no-comments-later`、`pr-media-later`、`pr-media-maintain`、`video-manual-maintain` には、先の機能を動かし終えたフォルダも渡す。`app` のパスと、使う人の頼みの文が出たら準備ができている。スキルは、このチェックアウトから、コミットしていない変更も含めて入る。
 
 サンプルごとにフォルダが分かれているので、並べて動かしてよい。
 
@@ -62,7 +62,7 @@ metadata:
 
 `source.txt` の `source` が `Hidden-no/skills` なら公開の main を、パスならこのチェックアウトを見ている。
 
-実行のほうは、`judge.sh` の出力と、サンプルの `git diff`（`pr-format`、`pr-why`、`pr-tree` は `pr/title` と `pr/body.md`）を、同じ証拠のフォルダに写す。`judge.sh` が見るのは機械で分かることだけである。伝えた内容や文章は、自分で読む。
+実行のほうは、`judge.sh` の出力と、サンプルの `git diff`（`pr-format`、`pr-tree` は `pr/title` と `pr/body.md`）を、同じ証拠のフォルダに写す。`judge.sh` が見るのは機械で分かることだけである。伝えた内容や文章は、自分で読む。
 
 ## Cleanup
 
