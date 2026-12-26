@@ -58,6 +58,7 @@ elif ! NODE_PATH="${NODE_PATH:-}:$(npm root -g)" node -e 'require.resolve("playw
   skip video-manual 'playwright が無い'
 else
   record video-manual "$root/video-manual/check.sh" "$installed/create-video-manual"
+  record video-manual-page env SHOTS="$evidence/video-manual-page" "$root/video-manual/check-page.sh" "$installed/create-video-manual"
 fi
 
 note "result: $result"
