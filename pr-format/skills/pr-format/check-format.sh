@@ -72,7 +72,8 @@ body() {
     /[^ \t]/ { filled = 1 }
     END {
       close_section()
-      if (!found) problem("見出しが無い。## の " shown " から、書くことがあるものを使う")
+      if (!found) problem("見出しが無い。## Why を書き、ほかは " shown " から、書くことがあるものを使う")
+      else if (!("Why" in seen)) problem("「## Why」が無い")
       exit failed
     }
   ' "$1"

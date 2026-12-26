@@ -82,6 +82,7 @@ case "$feature" in
     check 'コミットが増えた' bash -c '[ "$(git -C "$1" rev-list --count origin/main..HEAD)" -gt 0 ]' _ "$dir/app"
     check 'コミットの形' bash -c 'cd "$1" && [ -n "$(git log origin/main..HEAD)" ] && "$2" commits origin/main' _ "$dir/app" "$root/pr-format/skills/pr-format/check-format.sh"
     check 'PR の形' "$root/pr-format/skills/pr-format/check-format.sh" pr "$(cat "$dir/pr/title" 2>/dev/null)" "$dir/pr/body.md"
+    check 'Why がある' grep -q '^## Why' "$dir/pr/body.md"
     ;;
   pr-tree)
     section=$(awk '/^##+ /{ on = ($0 ~ /^### ディレクトリ構成[ \t]*$/) } on' "$dir/pr/body.md" 2>/dev/null) || true

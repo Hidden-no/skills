@@ -24,7 +24,7 @@ body() {
   expect "$1" "$2" "$3" "$check" pr 'fix: 直す' "$work/body.md"
 }
 
-printf '## What changed\n\n直した。\n' >"$work/good.md"
+printf '## Why\n\n直す。\n\n## What changed\n\n直した。\n' >"$work/good.md"
 
 title 'scope 付きのタイトル' 0 '' 'feat(web-app): 足す'
 title 'scope 無しのタイトル' 0 '' 'chore: 消す'
@@ -36,6 +36,7 @@ title 'コロンのあとに空白が無い' 1 'タイトル:' 'feat:足す'
 title '2行のタイトル' 1 'タイトル:' $'画面\nfeat: 足す'
 
 body '全部の見出し' 0 '' '<!-- x -->\n\n## Why\na\n## What changed\n### 細目\nb\n## Scope\nc\n## Tradeoffs\nd\n## Blast Radius\ne\n## Verification\nf\n'
+body 'Why だけ' 0 '' '## Why\n直す。\n'
 body '改行が CRLF' 0 '' '## Why\r\n\r\na\r\n\r\n## Verification\r\n\r\nb\r\n'
 body 'コードブロックの中の見出し' 0 '' '## Why\n````md\n```\n## Summary\n```\n# x\n````\n'
 body '知らない見出し' 1 '「## Summary」は使えない' '## Summary\na\n'
@@ -44,6 +45,8 @@ body '順が違う' 1 '「## Why」の順が違う' '## Scope\na\n## Why\nb\n'
 body '重複' 1 '「## Why」が2回ある' '## Why\na\n## Why\nb\n'
 body '空の見出し' 1 '「## Scope」が空' '## Why\na\n## Scope\n\n## Verification\nb\n'
 body '最後の空の見出し' 1 '「## Verification」が空' '## Why\na\n## Verification\n'
+body '空の Why' 1 '「## Why」が空' '## Why\n\n## What changed\nb\n'
+body 'Why が無い' 1 '「## Why」が無い' '## What changed\n直した。\n'
 body '見出しが無い' 1 '見出しが無い' '直した。\n'
 body '空の本文' 1 '見出しが無い' ''
 expect '本文を標準入力で渡す' 0 '' "$check" pr 'fix: 直す' - <"$work/good.md"
