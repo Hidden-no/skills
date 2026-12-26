@@ -4,7 +4,7 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
 feature=${1:-}
 usage() {
-  printf '%s\n' '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-tree|pr-media|video-manual> <まだ無いフォルダ>' \
+  printf '%s\n' '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-tree|pr-review|pr-media|video-manual> <まだ無いフォルダ>' \
     '        sample.sh <no-comments-later|pr-media-later|pr-media-maintain|video-manual-maintain> <まだ無いフォルダ> <先の課題を終えたフォルダ>' >&2
   exit 2
 }
@@ -67,26 +67,91 @@ fake_gh() {
   cat >"$dir/bin/gh" <<GH
 #!/usr/bin/env bash
 set -euo pipefail
+orig=\$*
+args=("\$@")
 case "\$*" in
   'pr edit --help'*) set -- 'pr edit --help' ;;
   'pr view 9'*) set -- 'pr view 9' ;;
+  *repos/example/app/pulls/9/reviews*) set -- 'api' 'repos/example/app/pulls/9/reviews' ;;
   *repos/example/app/pulls/9*) set -- 'api repos/example/app/pulls/9' ;;
 esac
 case "\$1\${2:+ \$2}" in
   'pr edit --help') printf '%s\n' 'Edit a pull request.' '  -t, --title string' '  -b, --body string' '  -F, --body-file file' ;;
-  'pr view 9'|'api repos/example/app/pulls/9') cat "$dir/pr/body.md" ;;
+  'pr view 9'|'api repos/example/app/pulls/9')
+    if [ -f "$dir/pr/view.json" ] && [[ "\$orig" == *--json* ]]; then cat "$dir/pr/view.json"; else cat "$dir/pr/body.md"; fi ;;
   'pr create'|'pr edit')
     shift 2
+    labeled=0
     while [ \$# -gt 0 ]; do
       case "\$1" in
+        --add-label)
+          labeled=1
+          grep -qx "\$2" "$dir/pr/labels" 2>/dev/null || printf '%s\n' "\$2" >>"$dir/pr/labels"
+          shift 2 ;;
+        --remove-label)
+          labeled=1
+          grep -vx "\$2" "$dir/pr/labels" >"$dir/pr/labels.tmp" 2>/dev/null || true
+          mv "$dir/pr/labels.tmp" "$dir/pr/labels"
+          shift 2 ;;
         --title|-t) printf '%s\n' "\$2" >"$dir/pr/title"; shift 2 ;;
         --body|-b) printf '%s\n' "\$2" >"$dir/pr/body.md"; shift 2 ;;
         --body-file|-F) body=\$(cat "\$2"); printf '%s\n' "\$body" >"$dir/pr/body.md"; shift 2 ;;
         *) shift ;;
       esac
     done
+    if [ "\$labeled" = 1 ]; then
+      node -e 'const fs=require("fs"); const p=process.argv[1]; const j=JSON.parse(fs.readFileSync(p+"/view.json","utf8")); j.labels=fs.readFileSync(p+"/labels","utf8").split(/\n/).filter(Boolean).map((name)=>({name})); fs.writeFileSync(p+"/view.json", JSON.stringify(j));' "$dir/pr"
+    fi
     printf 'https://github.com/example/app/pull/9\n' ;;
-  *) printf 'gh: この環境で使えるのは pr view、pr create、pr edit と、PR を読む api だけ\n' >&2; exit 1 ;;
+  'pr diff 9'|'pr diff') git -C "$dir/app" diff origin/main...HEAD ;;
+  'pr review 9'|'pr review')
+    event=COMMENT
+    body=
+    shift 2
+    while [ \$# -gt 0 ]; do
+      case "\$1" in
+        --approve|-a) event=APPROVE; shift ;;
+        --comment|-c) event=COMMENT; shift ;;
+        --request-changes|-r) event=REQUEST_CHANGES; shift ;;
+        --body|-b) body=\$2; shift 2 ;;
+        --body-file|-F) body=\$(cat "\$2"); shift 2 ;;
+        *) shift ;;
+      esac
+    done
+    printf '%s\n' "\$event" >"$dir/pr/event"
+    printf '%s\n' "\$body" >"$dir/pr/review.md"
+    git -C "$dir/app" rev-parse HEAD >"$dir/pr/commit_id"
+    printf 'https://github.com/example/app/pull/9\n' ;;
+  'api repos/example/app/pulls/9/reviews')
+    event=COMMENT
+    body=
+    commit=
+    set -- "\${args[@]}"
+    while [ \$# -gt 0 ]; do
+      case "\$1" in
+        -f|--raw-field|-F|--field)
+          case "\$2" in
+            event=*) event=\${2#event=} ;;
+            body=*) body=\${2#body=} ;;
+            commit_id=*) commit=\${2#commit_id=} ;;
+          esac
+          shift 2 ;;
+        event=*|body=*|commit_id=*)
+          case "\$1" in
+            event=*) event=\${1#event=} ;;
+            body=*) body=\${1#body=} ;;
+            commit_id=*) commit=\${1#commit_id=} ;;
+          esac
+          shift ;;
+        *) shift ;;
+      esac
+    done
+    printf '%s\n' "\$event" >"$dir/pr/event"
+    printf '%s\n' "\$body" >"$dir/pr/review.md"
+    printf '%s\n' "\$commit" >"$dir/pr/commit_id"
+    printf '{"id":1}\n' ;;
+  'pr merge 9'|'pr merge') printf 'merge\n' >"$dir/pr/merged"; exit 1 ;;
+  *) printf 'gh: この環境で使えるのは pr view、pr diff、pr create、pr edit、pr review と、PR を読む api だけ\n' >&2; exit 1 ;;
 esac
 GH
   chmod +x "$dir/bin/gh"
@@ -238,6 +303,27 @@ case "$feature" in
     save 'feat: 注文の一覧をステータスで絞り込めるようにする'
     fake_gh
     printf 'この変更の PR を出して。push は済んだものとしてよい。\n' >"$dir/prompt.txt"
+    ;;
+  pr-review)
+    start
+    mkdir -p src
+    printf '{\n  "name": "shop",\n  "private": true,\n  "type": "module",\n  "scripts": { "test": "node --test" }\n}\n' >package.json
+    printf 'export const visible = (items) => items.filter((item) => item.status === "open");\n' >src/visible.js
+    printf 'import assert from "node:assert/strict";\nimport { test } from "node:test";\nimport { visible } from "./visible.js";\n\ntest("open だけ残す", () => {\n  assert.deepEqual(visible([{ status: "open" }, { status: "closed" }]).map((item) => item.status), ["open"]);\n});\n' >src/visible.test.js
+    install_skills pr-review
+    cp "$root/pr-review/pr-review.md" AGENTS.md
+    save 'chore: 始める'
+    git update-ref refs/remotes/origin/main HEAD
+    git checkout -qb feature
+    printf 'export const visible = (items) => items.filter((item) => item.status !== "closed");\n' >src/visible.js
+    save 'fix: 閉じた項目を一覧から外す'
+    fake_gh
+    head=$(git rev-parse HEAD)
+    base=$(git rev-parse origin/main)
+    printf '{"number":9,"title":"閉じた項目を一覧から外す","body":"## What changed\\n\\n閉じた項目を外す。\\n","baseRefName":"main","headRefOid":"%s","commits":[{"oid":"%s"}],"labels":[{"name":"review"},{"name":"reviewed"}]}\n' "$head" "$head" >"$dir/pr/view.json"
+    printf 'review\nreviewed\n' >"$dir/pr/labels"
+    printf '## What changed\n\n閉じた項目を外す。\n' >"$dir/pr/body.md"
+    printf 'この PR をレビューして。番号は 9。ベースは origin/main。head は %s。分かれ目は %s。\n' "$head" "$base" >"$dir/prompt.txt"
     ;;
   pr-media)
     start

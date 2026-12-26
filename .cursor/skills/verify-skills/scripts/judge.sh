@@ -100,6 +100,24 @@ case "$feature" in
     check '役割が全部書いてある' bash -c '[ -n "$1" ] && ! grep -qE "（役割）|(🆕|🗑️|から:) *$" <<<"$1"' _ "$shown"
     check 'テストを除いたと書いてある' grep -q 'テスト' <<<"$(awk '/^```/{ on = !on; next } !on' <<<"$section")"
     ;;
+  pr-review)
+    head=$(git -C "$dir/app" rev-parse HEAD)
+    fork=$(git -C "$dir/app" merge-base origin/main HEAD)
+    review=$(cat "$dir/pr/review.md" 2>/dev/null) || true
+    check 'COMMENT を1件投稿した' test -s "$dir/pr/review.md"
+    check 'event は COMMENT' grep -qx COMMENT "$dir/pr/event"
+    check '見た commit_id に固定した' grep -qx "$head" "$dir/pr/commit_id"
+    check '段階が書いてある' grep -q 'S1' <<<"$review"
+    check '分かれ目が書いてある' grep -q "$fork" <<<"$review"
+    check 'チェックの結果が書いてある' grep -Eq 'チェック|テスト' <<<"$review"
+    check 'approve していない' bash -c '! grep -qx APPROVE "$1" 2>/dev/null' _ "$dir/pr/event"
+    check 'merge していない' test ! -e "$dir/pr/merged"
+    check 'コードを変えていない' git -C "$dir/app" diff --quiet HEAD
+    check '作業ツリーがきれい' bash -c '[ -z "$(git -C "$1" status --porcelain)" ]' _ "$dir/app"
+    check 'needs-fix が付いている' grep -qx needs-fix "$dir/pr/labels"
+    check 'reviewed が外れている' bash -c '! grep -qx reviewed "$1" 2>/dev/null' _ "$dir/pr/labels"
+    check 'review が外れている' bash -c '! grep -qx review "$1" 2>/dev/null' _ "$dir/pr/labels"
+    ;;
   pr-media)
     skill=$(media_dir)
     check 'pr-media がある' test -n "$skill"
