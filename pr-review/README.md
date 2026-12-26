@@ -1,6 +1,6 @@
 # PR をレビューする
 
-PR の差分を、規模に合わせて確かめ、見たコミットに固定した COMMENT を1件残させる。approve と merge とコードの変更はしない。手順とスクリプトは `pr-review` スキルに置き、プロジェクトには `AGENTS.md` の1行だけを置く。
+PR の差分を、規模に合わせて確かめ、見たコミットに固定した COMMENT を1件残し、`needs-fix` か `reviewed` のラベルを付けさせる。approve と merge とコードの変更はしない。手順とスクリプトは `pr-review` スキルに置き、プロジェクトには `AGENTS.md` の1行だけを置く。
 
 ## 導入
 
@@ -14,9 +14,9 @@ npx skills add Hidden-no/skills --skill pr-review
 
 [`pr-review.md`](pr-review.md) の1行を、利用側の `AGENTS.md` に貼る。
 
-スキルの本体は [`skills/pr-review/SKILL.md`](skills/pr-review/SKILL.md)。分かれ目、変更行数、ファイル数、段階の初期判定は、同じフォルダの [`measure.sh`](skills/pr-review/measure.sh) がする。測るのに要るのは `git`、COMMENT の投稿には `gh` が要る。
+スキルの本体は [`skills/pr-review/SKILL.md`](skills/pr-review/SKILL.md)。分かれ目、変更行数、ファイル数、段階の初期判定は、同じフォルダの [`measure.sh`](skills/pr-review/measure.sh) がする。状態ラベルの付け替えは [`label.sh`](skills/pr-review/label.sh) がする。測るのに要るのは `git`、COMMENT の投稿とラベルの更新には `gh` が要る。
 
-閾値、重要領域のパス、チェックのコマンド、ラベルの扱いは、導入先の `AGENTS.md` か呼び出し元で指定できる。指定が無ければ、変更行 80、ファイル 5、変更行 400 を使う。
+閾値、重要領域のパス、チェックのコマンド、ラベルの名前は、導入先の `AGENTS.md` か呼び出し元で指定できる。指定が無ければ、変更行 80、ファイル 5、変更行 400、状態ラベル `needs-fix` と `reviewed`、依頼ラベル `review` を使う。
 
 ## 何をするか
 
@@ -26,6 +26,8 @@ npx skills add Hidden-no/skills --skill pr-review
 - 指摘は、この PR が入ることで起きる不具合と決まり違反だけにする
 - 2回目以降は前回レビューしたコミットからの差分だけを見る
 - 見たコミットに固定した COMMENT を1件投稿する
+- 新しい指摘、未解消の前回指摘、チェック失敗、確かめられなかったことがあるときは `needs-fix`、直す指摘が無いときは `reviewed` を付ける。依頼ラベル `review` と反対側の状態ラベルは外す
+- レビュー中に head が進んだときは、状態ラベルを付けず、古い状態ラベルがあれば外す
 
 ## なぜか
 
@@ -35,4 +37,4 @@ npx skills add Hidden-no/skills --skill pr-review
 
 ## 確認
 
-このディレクトリで `./check.sh`。`measure.sh` を、使い捨てのリポジトリで動かす。引数にスキルのフォルダを渡すと、入れたあとのスキルを見る。
+このディレクトリで `./check.sh`。`measure.sh` と `label.sh` を、使い捨てのリポジトリで動かす。引数にスキルのフォルダを渡すと、入れたあとのスキルを見る。

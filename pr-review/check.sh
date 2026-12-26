@@ -129,3 +129,82 @@ fails '無い向き先' "$measure" origin/none
 fails '引数が無い' "$measure"
 fails '無い since' "$measure" main --since none
 fails '数字でない閾値' "$measure" main --small-lines x
+
+label=$skill/label.sh
+labels=$work/labels
+headfile=$work/head
+mkdir -p "$work/bin"
+printf 'aaa111\n' >"$headfile"
+printf 'review\nreviewed\n' >"$labels"
+cat >"$work/bin/gh" <<GH
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "\$*" == *--help* ]]; then printf 'usage\n'; exit 0; fi
+case "\$1 \$2" in
+  'pr view')
+    node -e 'const fs=require("fs"); const labels=fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean).map((name)=>({name})); process.stdout.write(JSON.stringify({headRefOid: fs.readFileSync(process.argv[2],"utf8").trim(), labels}));' "$labels" "$headfile"
+    ;;
+  'pr edit')
+    shift 2
+    while [ \$# -gt 0 ]; do
+      case "\$1" in
+        --add-label)
+          grep -qx "\$2" "$labels" || printf '%s\n' "\$2" >>"$labels"
+          shift 2 ;;
+        --remove-label)
+          grep -vx "\$2" "$labels" >"$labels.tmp" || true
+          mv "$labels.tmp" "$labels"
+          shift 2 ;;
+        *) shift ;;
+      esac
+    done
+    ;;
+  *) printf 'gh: label check では pr view と pr edit だけ\n' >&2; exit 1 ;;
+esac
+GH
+chmod +x "$work/bin/gh"
+export PATH="$work/bin:$PATH"
+
+has() { grep -qx "$1" "$labels"; }
+reset_labels() { printf '%s\n' "$@" >"$labels"; }
+
+reset_labels review reviewed
+out=$("$label" 9 --commit aaa111 --findings 1 --checks pass --unverified 0)
+same '指摘があれば needs-fix' "$(field "$out" state)" needs-fix
+has needs-fix || ng 'needs-fix が付いていない'
+has reviewed && ng 'reviewed が残っている'
+has review && ng 'review が残っている'
+ok '指摘のあと依頼と反対ラベルが外れる'
+
+reset_labels review needs-fix
+out=$("$label" 9 --commit aaa111 --findings 0 --checks pass --unverified 0)
+same '直す指摘が無ければ reviewed' "$(field "$out" state)" reviewed
+has reviewed || ng 'reviewed が付いていない'
+has needs-fix && ng 'needs-fix が残っている'
+ok 'reviewed の付け替え'
+
+reset_labels
+out=$("$label" 9 --commit aaa111 --findings 0 --checks fail --unverified 0)
+same 'チェック失敗は needs-fix' "$(field "$out" state)" needs-fix
+
+reset_labels
+out=$("$label" 9 --commit aaa111 --findings 0 --checks pass --unverified 1)
+same '確かめられなければ needs-fix' "$(field "$out" state)" needs-fix
+
+reset_labels needs-fix reviewed
+printf 'bbb222\n' >"$headfile"
+out=$("$label" 9 --commit aaa111 --findings 0 --checks pass --unverified 0)
+same 'head が進んだら stale' "$(field "$out" state)" stale
+has needs-fix && ng 'stale で needs-fix が残っている'
+has reviewed && ng 'stale で reviewed が残っている'
+ok 'stale では状態ラベルを外す'
+
+printf 'aaa111\n' >"$headfile"
+reset_labels
+out=$("$label" 9 --commit aaa111 --findings 1 --checks pass --unverified 0 --needs-fix blocked --reviewed ok --review please)
+same '指定した needs-fix 名' "$(field "$out" state)" blocked
+has blocked || ng '指定したラベルが付いていない'
+ok 'ラベル名を変えられる'
+
+fails 'label の引数が足りない' "$label" 9
+fails 'findings が 0/1 でない' "$label" 9 --commit aaa111 --findings yes --checks pass --unverified 0

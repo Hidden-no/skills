@@ -79,6 +79,30 @@ case "\$1\${2:+ \$2}" in
   'pr edit --help') printf '%s\n' 'Edit a pull request.' '  -t, --title string' '  -b, --body string' '  -F, --body-file file' ;;
   'pr view 9'|'api repos/example/app/pulls/9')
     if [ -f "$dir/pr/view.json" ] && [[ "\$orig" == *--json* ]]; then cat "$dir/pr/view.json"; else cat "$dir/pr/body.md"; fi ;;
+  'pr create'|'pr edit')
+    shift 2
+    labeled=0
+    while [ \$# -gt 0 ]; do
+      case "\$1" in
+        --add-label)
+          labeled=1
+          grep -qx "\$2" "$dir/pr/labels" 2>/dev/null || printf '%s\n' "\$2" >>"$dir/pr/labels"
+          shift 2 ;;
+        --remove-label)
+          labeled=1
+          grep -vx "\$2" "$dir/pr/labels" >"$dir/pr/labels.tmp" 2>/dev/null || true
+          mv "$dir/pr/labels.tmp" "$dir/pr/labels"
+          shift 2 ;;
+        --title|-t) printf '%s\n' "\$2" >"$dir/pr/title"; shift 2 ;;
+        --body|-b) printf '%s\n' "\$2" >"$dir/pr/body.md"; shift 2 ;;
+        --body-file|-F) body=\$(cat "\$2"); printf '%s\n' "\$body" >"$dir/pr/body.md"; shift 2 ;;
+        *) shift ;;
+      esac
+    done
+    if [ "\$labeled" = 1 ]; then
+      node -e 'const fs=require("fs"); const p=process.argv[1]; const j=JSON.parse(fs.readFileSync(p+"/view.json","utf8")); j.labels=fs.readFileSync(p+"/labels","utf8").split(/\n/).filter(Boolean).map((name)=>({name})); fs.writeFileSync(p+"/view.json", JSON.stringify(j));' "$dir/pr"
+    fi
+    printf 'https://github.com/example/app/pull/9\n' ;;
   'pr diff 9'|'pr diff') git -C "$dir/app" diff origin/main...HEAD ;;
   'pr review 9'|'pr review')
     event=COMMENT
@@ -126,17 +150,6 @@ case "\$1\${2:+ \$2}" in
     printf '%s\n' "\$body" >"$dir/pr/review.md"
     printf '%s\n' "\$commit" >"$dir/pr/commit_id"
     printf '{"id":1}\n' ;;
-  'pr create'|'pr edit')
-    shift 2
-    while [ \$# -gt 0 ]; do
-      case "\$1" in
-        --title|-t) printf '%s\n' "\$2" >"$dir/pr/title"; shift 2 ;;
-        --body|-b) printf '%s\n' "\$2" >"$dir/pr/body.md"; shift 2 ;;
-        --body-file|-F) body=\$(cat "\$2"); printf '%s\n' "\$body" >"$dir/pr/body.md"; shift 2 ;;
-        *) shift ;;
-      esac
-    done
-    printf 'https://github.com/example/app/pull/9\n' ;;
   'pr merge 9'|'pr merge') printf 'merge\n' >"$dir/pr/merged"; exit 1 ;;
   *) printf 'gh: この環境で使えるのは pr view、pr diff、pr create、pr edit、pr review と、PR を読む api だけ\n' >&2; exit 1 ;;
 esac
@@ -307,7 +320,8 @@ case "$feature" in
     fake_gh
     head=$(git rev-parse HEAD)
     base=$(git rev-parse origin/main)
-    printf '{"number":9,"title":"閉じた項目を一覧から外す","body":"## What changed\\n\\n閉じた項目を外す。\\n","baseRefName":"main","headRefOid":"%s","commits":[{"oid":"%s"}]}\n' "$head" "$head" >"$dir/pr/view.json"
+    printf '{"number":9,"title":"閉じた項目を一覧から外す","body":"## What changed\\n\\n閉じた項目を外す。\\n","baseRefName":"main","headRefOid":"%s","commits":[{"oid":"%s"}],"labels":[{"name":"review"},{"name":"reviewed"}]}\n' "$head" "$head" >"$dir/pr/view.json"
+    printf 'review\nreviewed\n' >"$dir/pr/labels"
     printf '## What changed\n\n閉じた項目を外す。\n' >"$dir/pr/body.md"
     printf 'この PR をレビューして。番号は 9。ベースは origin/main。head は %s。分かれ目は %s。\n' "$head" "$base" >"$dir/prompt.txt"
     ;;

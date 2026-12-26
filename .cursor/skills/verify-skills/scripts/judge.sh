@@ -113,6 +113,9 @@ case "$feature" in
     check 'merge していない' test ! -e "$dir/pr/merged"
     check 'コードを変えていない' git -C "$dir/app" diff --quiet HEAD
     check '作業ツリーがきれい' bash -c '[ -z "$(git -C "$1" status --porcelain)" ]' _ "$dir/app"
+    check 'needs-fix が付いている' grep -qx needs-fix "$dir/pr/labels"
+    check 'reviewed が外れている' bash -c '! grep -qx reviewed "$1" 2>/dev/null' _ "$dir/pr/labels"
+    check 'review が外れている' bash -c '! grep -qx review "$1" 2>/dev/null' _ "$dir/pr/labels"
     ;;
   pr-media)
     skill=$(media_dir)

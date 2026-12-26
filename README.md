@@ -38,4 +38,4 @@ npx skills add Hidden-no/skills
 - [コミットと PR の形](pr-format/README.md)  
   コミットの1行目、PR のタイトル、本文の見出しの形を、スクリプトで判定する。
 - [PR をレビューする](pr-review/README.md)  
-  分かれ目からの差分を測り、規模に合わせて確かめ、見たコミットに固定した COMMENT を1件残させる。
+  分かれ目からの差分を測り、規模に合わせて確かめ、見たコミットに固定した COMMENT を1件残し、状態ラベルを付けさせる。
