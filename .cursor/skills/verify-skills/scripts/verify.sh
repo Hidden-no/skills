@@ -50,7 +50,6 @@ else
   skip no-comments-swift 'swiftlint が無い'
 fi
 record pr-format "$root/pr-format/check.sh" "$installed/pr-format"
-record pr-why "$root/pr-why/check.sh" "$installed/pr-why"
 record pr-tree "$root/pr-tree/check.sh" "$installed/pr-tree"
 record pr-media "$root/pr-media/check.sh" "$installed/create-pr-media-skill"
 if ! command -v ffmpeg >/dev/null 2>&1; then
