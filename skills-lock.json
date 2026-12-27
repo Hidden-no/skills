@@ -12,6 +12,12 @@
       "source": ".",
       "sourceType": "local"
     },
+    "pr-stack": {
+      "computedHash": "149dd337fe1934dcf10946b147ea9faa70a07aac0f0cafde2330aa772eb47a43",
+      "installMode": "copy",
+      "source": ".",
+      "sourceType": "local"
+    },
     "pr-tree": {
       "computedHash": "e36d044f26578e5a0cfe0ce4b4d637d383c5d5c91c1a0526b1687e87ee518ea4",
       "installMode": "copy",

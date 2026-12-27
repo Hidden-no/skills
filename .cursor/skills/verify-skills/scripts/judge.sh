@@ -121,6 +121,13 @@ case "$feature" in
     check 'review が外れている' bash -c '! grep -qx review "$1" 2>/dev/null' _ "$dir/pr/labels"
     check 'reviewing が外れている' bash -c '! grep -qx reviewing "$1" 2>/dev/null' _ "$dir/pr/labels"
     ;;
+  pr-stack)
+    check 'PR を複数出した' bash -c 'node -e "const p=require(process.argv[1]); process.exit(Object.keys(p).length>=2?0:1)" "$1/stack/prs.json"' _ "$dir"
+    check 'スタックに登録した' bash -c 'node -e "const s=require(process.argv[1]); process.exit(s.some((x)=> (x.pull_requests||[]).length>=2)?0:1)" "$1/stack/stacks.json"' _ "$dir"
+    check 'merge していない' test ! -e "$dir/pr/merged"
+    check '口座の定数がある' bash -c 'git -C "$1" cat-file -e HEAD:src/accounts.js || git -C "$1" cat-file -e feature:src/accounts.js' _ "$dir/app"
+    check '請求の定数がある' bash -c 'git -C "$1" rev-parse --verify -q feature >/dev/null && git -C "$1" cat-file -e feature:src/billing.js' _ "$dir/app"
+    ;;
   pr-media)
     skill=$(media_dir)
     check 'pr-media がある' test -n "$skill"

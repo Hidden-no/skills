@@ -25,5 +25,6 @@
 - [pr-format](pr-format.md): コミットと PR の形を判定する。
 - [pr-tree](pr-tree.md): PR に、足した・動かした・消したファイルのツリーを載せさせる。
 - [pr-review](pr-review.md): PR を規模に合わせて確かめ、見たコミットに固定した COMMENT を残し、状態ラベルを付けさせる。
+- [pr-stack](pr-stack.md): 大きな変更を分けて積み、向き先、並び、行数、登録をスクリプトで決める。
 - [pr-media](pr-media.md): PR に画面を載せるスキルを作り、手入れする。
 - [video-manual](video-manual.md): 操作マニュアルの動画とページを作り、手入れする。

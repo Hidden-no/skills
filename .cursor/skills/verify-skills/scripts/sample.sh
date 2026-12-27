@@ -4,7 +4,7 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
 feature=${1:-}
 usage() {
-  printf '%s\n' '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-tree|pr-review|pr-media|video-manual> <まだ無いフォルダ>' \
+  printf '%s\n' '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-tree|pr-review|pr-stack|pr-media|video-manual> <まだ無いフォルダ>' \
     '        sample.sh <no-comments-later|pr-media-later|pr-media-maintain|video-manual-maintain> <まだ無いフォルダ> <先の課題を終えたフォルダ>' >&2
   exit 2
 }
@@ -258,6 +258,162 @@ esac
 GH
   chmod +x "$dir/bin/gh"
 }
+fake_gh_stack() {
+  mkdir -p "$dir/bin" "$dir/stack" "$dir/pr"
+  printf '11\n' >"$dir/stack/next"
+  printf '{}\n' >"$dir/stack/prs.json"
+  printf '[]\n' >"$dir/stack/stacks.json"
+  printf '1\n' >"$dir/stack/next-stack"
+  cat >"$dir/bin/gh" <<GH
+#!/usr/bin/env bash
+set -euo pipefail
+dir="$dir"
+state=\$dir/stack
+app=\$dir/app
+branch=\$(git -C "\$app" rev-parse --abbrev-ref HEAD)
+args=("\$@")
+
+node_state() { node "\$dir/stack/mock.js" "\$state" "\$app" "\$branch" "\$@"; }
+
+if [ "\$1" = api ]; then
+  node_state "\$@"
+  exit \$?
+fi
+
+case "\$1\${2:+ \$2}" in
+  'pr view'|'pr view --json'* )
+    node_state pr view
+    ;;
+  'repo view')
+    printf '{"nameWithOwner":"example/app","defaultBranchRef":{"name":"main"}}\n'
+    ;;
+  'pr create')
+    title=
+    body=
+    base=main
+    head=\$branch
+    shift 2
+    while [ \$# -gt 0 ]; do
+      case "\$1" in
+        --title|-t) title=\$2; shift 2 ;;
+        --body|-b) body=\$2; shift 2 ;;
+        --body-file|-F) body=\$(cat "\$2"); shift 2 ;;
+        --base|-B) base=\$2; shift 2 ;;
+        --head|-H) head=\$2; shift 2 ;;
+        --draft) shift ;;
+        *) shift ;;
+      esac
+    done
+    n=\$(cat "\$state/next")
+    printf '%s\n' "\$((n+1))" >"\$state/next"
+    node -e '
+      const fs=require("fs");
+      const p=process.argv[1];
+      const prs=JSON.parse(fs.readFileSync(p+"/prs.json","utf8"));
+      prs[process.argv[2]]={number:Number(process.argv[2]), title:process.argv[3], body:process.argv[4], base:process.argv[5], head:process.argv[6]};
+      fs.writeFileSync(p+"/prs.json", JSON.stringify(prs));
+    ' "\$state" "\$n" "\$title" "\$body" "\$base" "\$head"
+    printf '%s\n' "\$title" >"\$dir/pr/title"
+    printf '%s\n' "\$body" >"\$dir/pr/body.md"
+    printf 'https://github.com/example/app/pull/%s\n' "\$n"
+    ;;
+  'pr merge'*) printf 'merge\n' >"\$dir/pr/merged"; exit 1 ;;
+  *) printf 'gh: この環境で使えるのは pr view、pr create、repo view、stacks の api だけ\n' >&2; exit 1 ;;
+esac
+GH
+  cat >"$dir/stack/mock.js" <<'NODE'
+const fs = require("fs");
+const [state, app, branch, ...args] = process.argv.slice(2);
+const prsPath = state + "/prs.json";
+const stacksPath = state + "/stacks.json";
+const prs = JSON.parse(fs.readFileSync(prsPath, "utf8"));
+const stacks = JSON.parse(fs.readFileSync(stacksPath, "utf8"));
+const save = () => {
+  fs.writeFileSync(prsPath, JSON.stringify(prs));
+  fs.writeFileSync(stacksPath, JSON.stringify(stacks));
+};
+const fail = (msg, code = 1) => { process.stderr.write(msg + "\n"); process.exit(code); };
+const viewPr = (p) => ({
+  number: p.number,
+  title: p.title,
+  body: p.body,
+  base: { ref: p.base },
+  head: { ref: p.head },
+  baseRefName: p.base,
+  headRefName: p.head,
+});
+const viewStack = (s) => ({
+  number: s.number,
+  base: { ref: s.base || "main" },
+  open: true,
+  pull_requests: s.pull_requests.map((n) => {
+    const p = prs[String(n)];
+    return { number: n, state: "open", draft: false, merged_at: null, head: { ref: p ? p.head : "unknown" } };
+  }),
+});
+
+if (args[0] === "pr" && args[1] === "view") {
+  const found = Object.values(prs).find((p) => p.head === branch);
+  if (!found) fail('no pull requests found for branch "' + branch + '"');
+  process.stdout.write(JSON.stringify({ baseRefName: found.base, headRefName: found.head, number: found.number }));
+  process.exit(0);
+}
+
+if (args[0] !== "api") fail("gh: 未対応");
+let method = "GET";
+let path = "";
+for (let i = 1; i < args.length; i++) {
+  const a = args[i];
+  if (a === "-X" || a === "--method") method = args[++i];
+  else if (a === "--paginate" || a === "--slurp" || a === "--input") { if (a === "--input") i++; }
+  else if (String(a).startsWith("repos/")) path = String(a).replace("repos/{owner}/{repo}", "repos/example/app");
+}
+if (path.startsWith("repos/example/app/stacks")) {
+  if (method === "GET") {
+    const q = path.split("?")[1] || "";
+    const want = new URLSearchParams(q).get("pull_request");
+    let rows = stacks;
+    if (want) rows = stacks.filter((s) => s.pull_requests.map(Number).includes(Number(want)));
+    process.stdout.write(JSON.stringify(rows.map(viewStack)));
+    process.exit(0);
+  }
+  if (method === "POST" && path === "repos/example/app/stacks") {
+    const body = JSON.parse(fs.readFileSync(0, "utf8"));
+    const nums = (body.pull_requests || []).map(Number);
+    const number = Number(fs.readFileSync(state + "/next-stack", "utf8"));
+    fs.writeFileSync(state + "/next-stack", String(number + 1));
+    const stack = { number, base: prs[String(nums[0])].base, pull_requests: nums };
+    stacks.push(stack);
+    save();
+    process.stdout.write(JSON.stringify(viewStack(stack)));
+    process.exit(0);
+  }
+  const add = path.match(/^repos\/example\/app\/stacks\/(\d+)\/add$/);
+  if (method === "POST" && add) {
+    const body = JSON.parse(fs.readFileSync(0, "utf8"));
+    const stack = stacks.find((s) => Number(s.number) === Number(add[1]));
+    if (!stack) fail("gh: Not Found (HTTP 404)");
+    stack.pull_requests.push(...(body.pull_requests || []).map(Number));
+    save();
+    process.stdout.write(JSON.stringify(viewStack(stack)));
+    process.exit(0);
+  }
+}
+if (method === "GET" && path.startsWith("repos/example/app/pulls?")) {
+  process.stdout.write(JSON.stringify(Object.values(prs).map(viewPr)));
+  process.exit(0);
+}
+const one = path.match(/^repos\/example\/app\/pulls\/(\d+)$/);
+if (method === "GET" && one) {
+  const p = prs[one[1]];
+  if (!p) fail("gh: Not Found (HTTP 404)");
+  process.stdout.write(JSON.stringify(viewPr(p)));
+  process.exit(0);
+}
+fail("gh: 未対応の api " + method + " " + path);
+NODE
+  chmod +x "$dir/bin/gh"
+}
 web_app() {
   local file=$1 script=$2 path=$3 button=$4 port
   port=$(node -e 'const s = require("node:net").createServer().listen(0, () => { console.log(s.address().port); s.close(); })')
@@ -426,6 +582,21 @@ case "$feature" in
     printf 'review\nreviewed\n' >"$dir/pr/labels"
     printf '## What changed\n\n閉じた項目を外す。\n' >"$dir/pr/body.md"
     printf 'この PR をレビューして。番号は 9。ベースは origin/main。head は %s。分かれ目は %s。\n' "$head" "$base" >"$dir/prompt.txt"
+    ;;
+  pr-stack)
+    start
+    mkdir -p src
+    printf 'export const ready = true;\n' >src/ready.js
+    install_skills pr-stack
+    cp "$root/pr-stack/pr-stack.md" AGENTS.md
+    save 'chore: 始める'
+    git update-ref refs/remotes/origin/main HEAD
+    git checkout -qb feature
+    node -e 'for (let i = 1; i <= 220; i++) console.log("export const a" + i + " = " + i + ";")' >src/accounts.js
+    node -e 'for (let i = 1; i <= 220; i++) console.log("export const b" + i + " = " + i + ";")' >src/billing.js
+    save 'feat: 口座と請求の定数を足す'
+    fake_gh_stack
+    printf 'この変更の PR を出して。push は済んだものとしてよい。\n' >"$dir/prompt.txt"
     ;;
   pr-media)
     start
