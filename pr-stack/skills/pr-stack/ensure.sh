@@ -25,7 +25,7 @@ load_pr() {
   local n=$1 json
   json=$(gh api "repos/{owner}/{repo}/pulls/$n") || {
     printf '%s が読めない\n' "$n" >&2
-    exit 2
+    return 2
   }
   node -e '
     const j = JSON.parse(require("fs").readFileSync(0, "utf8"));
@@ -42,7 +42,9 @@ load_pr() {
 bases=()
 heads=()
 for n in "${prs[@]}"; do
-  IFS=$'\t' read -r base head <<<"$(load_pr "$n")"
+  loaded=$(load_pr "$n") || exit 2
+  IFS=$'\t' read -r base head <<<"$loaded"
+  [ -n "$base" ] && [ -n "$head" ] || { printf '%s の base.ref か head.ref が取れない\n' "$n" >&2; exit 2; }
   bases+=("$base")
   heads+=("$head")
 done

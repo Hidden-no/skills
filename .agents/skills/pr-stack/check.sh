@@ -54,7 +54,11 @@ const fail = (msg, code = 1) => {
   process.exit(code);
 };
 const pr = (n) => state.prs[String(n)];
-const pulls = () => Object.values(state.prs).map((p) => ({
+const pulls = (want) => Object.values(state.prs).filter((p) => {
+  const st = p.state || "open";
+  if (!want || want === "all") return true;
+  return st === want;
+}).map((p) => ({
   number: p.number,
   state: p.state || "open",
   base: { ref: p.base },
@@ -75,8 +79,9 @@ const stackView = (s) => ({
 });
 
 if (args[0] === "pr" && args[1] === "view") {
+  if (state.prView === "error") fail("gh: HTTP 401: Bad credentials");
   const branch = state.currentBranch;
-  const found = Object.values(state.prs).find((p) => p.head === branch);
+  const found = Object.values(state.prs).find((p) => p.head === branch && (p.state || "open") === "open");
   if (!found) fail("no pull requests found for branch \"" + branch + "\"");
   process.stdout.write(JSON.stringify({ baseRefName: found.base, headRefName: found.head, number: found.number }));
   process.exit(0);
@@ -148,7 +153,9 @@ if (path.startsWith("repos/example/app/stacks")) {
 }
 
 if (method === "GET" && path.startsWith("repos/example/app/pulls?")) {
-  process.stdout.write(JSON.stringify(pulls()));
+  const q = path.split("?")[1] || "";
+  const want = new URLSearchParams(q).get("state") || "open";
+  process.stdout.write(JSON.stringify(pulls(want)));
   process.exit(0);
 }
 const one = path.match(/^repos\/example\/app\/pulls\/(\d+)$/);
@@ -304,5 +311,67 @@ same 'base 省略でも測れる' "$(field "$out" over)" 0
 
 fails '無い base' 2 "$size" origin/none
 fails 'size の余分な引数' 2 "$size" main extra
+
+# 1. stale local main must not win over origin/main
+git checkout -q main
+git checkout -qb stale-mid main
+lines src/stale.js 50
+save stale-mid
+stale_tip=$(git rev-parse HEAD)
+git checkout -qb stale-feature
+lines src/fresh.js 10
+save stale-feature
+git update-ref refs/remotes/origin/main "$stale_tip"
+out=$("$size" main)
+same '古いローカル main より origin/main で測る' "$(field "$out" L)" 10
+same 'origin/main 基準なら over 0' "$(field "$out" over)" 0
+git update-ref refs/remotes/origin/main "$(git rev-parse main)"
+
+# local-only fallback when origin/main is absent
+git update-ref -d refs/remotes/origin/main
+git checkout -qb local-only main
+printf 'local\n' >>src.js
+save local-only
+out=$("$size" main)
+[ "$(field "$out" L)" -gt 0 ] || ng 'origin が無くてもローカル main で測れない'
+ok 'リモートが無ければローカル ref に落ちる'
+git update-ref refs/remotes/origin/main "$(git rev-parse main)"
+
+# 2. closed PR reusing a head name must not break fallback
+write_state '{"defaultBranch":"main","currentBranch":"feat-b","api":"missing","prs":{"5":{"number":5,"base":"main","head":"feat-a","state":"closed"},"11":{"number":11,"base":"main","head":"feat-a","state":"open"},"12":{"number":12,"base":"feat-a","head":"feat-b","state":"open"},"14":{"number":14,"base":"feat-a","head":"old-b","state":"closed"}},"stacks":[]}'
+same '閉じた同名 head があっても開いている PR を辿る' "$("$chain" 12)" $'11\n12'
+same '閉じた同名 base があっても上を辿る' "$("$chain" 11)" $'11\n12'
+
+# 3. gh pr view errors other than missing PR must fail
+write_state '{"defaultBranch":"main","currentBranch":"feat-b","api":"ok","prView":"error","prs":{"12":{"number":12,"base":"feat-a","head":"feat-b"}},"stacks":[]}'
+fails 'pr view の認証エラーは失敗' 2 "$base"
+write_state '{"defaultBranch":"main","currentBranch":"feature","api":"ok","prs":{},"stacks":[]}'
+same 'PR が無いときだけデフォルトへ落ちる' "$("$base")" main
+
+# 4. missing PRs must not register
+reset_state
+fails '無い PR では ensure が落ちる' 2 "$ensure" 11 99
+same '無い PR ではスタックを作らない' "$(node -e 'const s=require(process.argv[1]); process.stdout.write(String((s.stacks||[]).length))' "$work/gh-state.json")" 0
+fails '無い PR の dry-run も落ちる' 2 "$ensure" --dry-run 98 99
+
+# 5. stacked upper branch without a PR must not measure against default
+git checkout -q main
+git checkout -qb stack-accounts
+lines src/accounts.js 220
+save stack-accounts
+git checkout -qb stack-billing
+lines src/billing.js 220
+save stack-billing
+write_state '{"defaultBranch":"main","currentBranch":"stack-billing","api":"ok","prs":{},"stacks":[]}'
+set +e
+out=$("$size")
+code=$?
+set -e
+same 'PR 前の上枝は下の枝を向き先にする' "$(field "$out" base)" stack-accounts
+same 'PR 前の上枝の L は上の差分だけ' "$(field "$out" L)" 220
+same 'PR 前の上枝は over 0' "$(field "$out" over)" 0
+same 'PR 前の上枝の終了コード' "$code" 0
+out=$("$size" stack-accounts)
+same '明示した下枝でも同じ L' "$(field "$out" L)" 220
 
 ok 'check.sh を完了'

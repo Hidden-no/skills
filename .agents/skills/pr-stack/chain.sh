@@ -30,10 +30,20 @@ from_api() {
 
 from_refs() {
   local pulls
-  pulls=$(gh api --paginate "repos/{owner}/{repo}/pulls?state=all&per_page=100") || {
+  pulls=$(gh api --paginate "repos/{owner}/{repo}/pulls?state=open&per_page=100") || {
     printf 'PR の一覧が取れない\n' >&2
     exit 2
   }
+  if ! node -e '
+    const want = Number(process.argv[1]);
+    const pulls = JSON.parse(require("fs").readFileSync(0, "utf8"));
+    process.exit(Array.isArray(pulls) && pulls.some((p) => Number(p.number) === want) ? 0 : 1);
+  ' "$pr" <<<"$pulls"; then
+    pulls=$(gh api --paginate "repos/{owner}/{repo}/pulls?state=all&per_page=100") || {
+      printf 'PR の一覧が取れない\n' >&2
+      exit 2
+    }
+  fi
   node -e '
     const want = Number(process.argv[1]);
     const pulls = JSON.parse(require("fs").readFileSync(0, "utf8"));
@@ -48,6 +58,12 @@ from_refs() {
     }
     const headOf = (p) => (p.head && (p.head.ref || p.headRefName)) || "";
     const baseOf = (p) => (p.base && (p.base.ref || p.baseRefName)) || "";
+    const isOpen = (p) => String(p.state || "open") === "open";
+    const preferOpen = (nums) => {
+      const uniq = [...new Set(nums)];
+      const open = uniq.filter((n) => isOpen(byNumber.get(n) || {}));
+      return open.length > 0 ? open : uniq;
+    };
     const byHead = new Map();
     const byBase = new Map();
     for (const p of pulls) {
@@ -64,7 +80,7 @@ from_refs() {
       }
     }
     const pick = (list, label) => {
-      const uniq = [...new Set(list)];
+      const uniq = preferOpen(list);
       if (uniq.length > 1) {
         process.stderr.write(label + " が複数ある: " + uniq.join(",") + "\n");
         process.exit(2);

@@ -8,14 +8,27 @@ usage() {
 
 [ $# -eq 0 ] || usage
 
-if json=$(gh pr view --json baseRefName 2>/dev/null); then
+no_pr() {
+  printf '%s\n' "$1" | LC_ALL=C grep -Eqi 'no pull requests found|no open pull requests|Could not find pull request'
+}
+
+err=$(mktemp)
+trap 'rm -f "$err"' EXIT
+
+if json=$(gh pr view --json baseRefName 2>"$err"); then
   ref=$(node -e 'const j=JSON.parse(require("fs").readFileSync(0,"utf8")); process.stdout.write(j.baseRefName||"")' <<<"$json")
   [ -n "$ref" ] || { printf 'PR の base.ref が取れない\n' >&2; exit 2; }
   printf '%s\n' "$ref"
   exit 0
 fi
 
-if json=$(gh repo view --json defaultBranchRef 2>/dev/null); then
+if ! no_pr "$(cat "$err")"; then
+  cat "$err" >&2
+  printf 'PR の向き先が取れない\n' >&2
+  exit 2
+fi
+
+if json=$(gh repo view --json defaultBranchRef 2>"$err"); then
   ref=$(node -e 'const j=JSON.parse(require("fs").readFileSync(0,"utf8")); process.stdout.write((j.defaultBranchRef&&j.defaultBranchRef.name)||"")' <<<"$json")
   [ -n "$ref" ] || { printf 'デフォルトブランチが取れない\n' >&2; exit 2; }
   printf '%s\n' "$ref"
