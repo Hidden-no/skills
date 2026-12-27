@@ -51,6 +51,7 @@ same '対象外だけなら L は 0' "$(field "$out" L)" 0
 same '対象外だけなら F は 0' "$(field "$out" F)" 0
 same '分かれ目は main' "$(field "$out" fork)" "$base"
 same 'lock と生成物がある文書変更は docs_only でない' "$(field "$out" docs_only)" 0
+same '対象外だけなら next は checks' "$(field "$out" next)" checks
 
 git checkout -qb docs-only main
 printf 'note\n' >>README.md
@@ -59,6 +60,7 @@ save docs-only
 out=$("$measure" main)
 same '文書と画像だけなら docs_only' "$(field "$out" docs_only)" 1
 same '文書と画像だけなら S0' "$(field "$out" stage)" S0
+same '文書と画像だけなら next は no-review' "$(field "$out" next)" no-review
 
 git checkout -qb rename-js-md main
 git mv src.js notes.md
@@ -78,6 +80,7 @@ printf 'two\n' >>src.js
 save small
 out=$("$measure" main)
 same '小さな変更は S1' "$(field "$out" stage)" S1
+same '小さな変更は next が review' "$(field "$out" next)" review
 same 'コード変更は docs_only でない' "$(field "$out" docs_only)" 0
 same '小さな変更の F' "$(field "$out" F)" 1
 [ "$(field "$out" L)" -gt 0 ] || ng '小さな変更の L が 0'
@@ -296,6 +299,7 @@ if [ "${1:-}" = api ]; then
       -X|--method) method=$2; shift 2 ;;
       -f|--raw-field|--field)
         field=$2
+        [ "$method" = GET ] && method=POST
         shift 2 ;;
       --paginate|--slurp) shift ;;
       repos/*) path=${1//\{owner\}\/\{repo\}/example/app}; shift ;;
@@ -345,6 +349,11 @@ if [ "${1:-}" = api ]; then
       ;;
     "POST repos/example/app/labels")
       printf 'created\n'
+      ;;
+    "POST repos/example/app/pulls/"*"/reviews")
+      printf '%s\n' "$method" >"$work/review.method"
+      printf '%s\n' "$field" >"$work/review.fields"
+      printf '{"id":1}\n'
       ;;
     *)
       printf 'gh: 未対応の api %s %s\n' "$method" "$path" >&2
@@ -635,9 +644,227 @@ ok '別ケースの依頼ラベルを外して開始する'
 fails 'ensure-labels の知らない引数' "$ensure" --nope
 fails 'sweep 以外の知らない操作' "$label" 9 done
 
-skill_md=$skill/SKILL.md
-grep -q '^## Verdict$' "$skill_md" || ng 'SKILL.md に ## Verdict が無い'
-grep -q '^## Findings$' "$skill_md" || ng 'SKILL.md に ## Findings が無い'
-grep -q '^## Verification$' "$skill_md" || ng 'SKILL.md に ## Verification が無い'
-grep -q '^## Not verified$' "$skill_md" || ng 'SKILL.md に ## Not verified が無い'
-ok 'COMMENT の見出しが SKILL.md にある'
+comment_check=$skill/check-comment.sh
+comment_post=$skill/comment.sh
+good=$work/comment-good.md
+cat >"$good" <<'EOF'
+## Verdict
+
+`needs-fix` · S1 · `c623466`（base `993641e`）
+小さな変更なので S1。
+
+## Findings
+
+- `src/a.js:1` — 何が起きるか
+
+## Verification
+
+- テストが通った
+EOF
+"$comment_check" "$good" >/dev/null || ng '正しい COMMENT が落ちた'
+ok '正しい COMMENT は通る'
+
+fails_comment() {
+  local name=$1 file=$2 got=0
+  "$comment_check" "$file" >/dev/null 2>&1 || got=$?
+  same "$name" "$got" 1
+}
+
+printf '## Verdict\n\n`needs-fix` · S1 · `c623466`（base `993641e`）\n理由\n' >"$work/comment-missing.md"
+fails_comment '見出しが足りない COMMENT' "$work/comment-missing.md"
+
+cat >"$work/comment-order.md" <<'EOF'
+## Findings
+
+指摘なし。
+
+## Verdict
+
+`reviewed` · S1 · `c623466`（base `993641e`）
+理由
+
+## Verification
+
+- テスト
+EOF
+fails_comment '見出しの順が違う COMMENT' "$work/comment-order.md"
+
+cat >"$work/comment-verdict.md" <<'EOF'
+## Verdict
+
+needs-fix S1
+
+## Findings
+
+指摘なし。
+
+## Verification
+
+- テスト
+EOF
+fails_comment 'Verdict の形が違う COMMENT' "$work/comment-verdict.md"
+
+cat >"$work/comment-findings.md" <<'EOF'
+## Verdict
+
+`reviewed` · S1 · `c623466`（base `993641e`）
+理由
+
+## Findings
+
+## Verification
+
+- テスト
+EOF
+fails_comment '指摘なしの印が無い COMMENT' "$work/comment-findings.md"
+
+cat >"$work/comment-unknown.md" <<'EOF'
+## Verdict
+
+`reviewed` · S1 · `c623466`（base `993641e`）
+理由
+
+## Findings
+
+指摘なし。
+
+## Verification
+
+- テスト
+
+## Summary
+
+x
+EOF
+fails_comment '知らない見出しの COMMENT' "$work/comment-unknown.md"
+
+indent_unknown() {
+  local n=$1 pad file
+  pad=$(printf '%*s' "$n" '')
+  file=$work/comment-indent-unknown-$n.md
+  cat >"$file" <<EOF
+## Verdict
+
+\`reviewed\` · S1 · \`c623466\`（base \`993641e\`）
+理由
+
+## Findings
+
+指摘なし。
+
+## Verification
+
+- テスト
+
+${pad}## Summary
+
+x
+EOF
+  fails_comment "先頭空白 ${n} 個の知らない見出し" "$file"
+}
+indent_unknown 1
+indent_unknown 2
+indent_unknown 3
+
+indent_ok() {
+  local n=$1 pad file
+  pad=$(printf '%*s' "$n" '')
+  file=$work/comment-indent-ok-$n.md
+  cat >"$file" <<EOF
+${pad}## Verdict
+
+\`reviewed\` · S1 · \`c623466\`（base \`993641e\`）
+理由
+
+${pad}## Findings
+
+指摘なし。
+
+${pad}## Verification
+
+- テスト
+EOF
+  "$comment_check" "$file" >/dev/null || ng "先頭空白 ${n} 個の正規見出しが落ちた"
+  ok "先頭空白 ${n} 個の正規見出しは通る"
+}
+indent_ok 1
+indent_ok 2
+indent_ok 3
+
+cat >"$work/comment-indent-code.md" <<'EOF'
+## Verdict
+
+`reviewed` · S1 · `c623466`（base `993641e`）
+理由
+
+## Findings
+
+指摘なし。
+
+## Verification
+
+- テスト
+
+    ## Summary
+
+x
+EOF
+"$comment_check" "$work/comment-indent-code.md" >/dev/null || ng '先頭空白 4 個の ## は見出しではないので落ちた'
+ok '先頭空白 4 個の ## は見出しにしない'
+
+cat >"$work/comment-indent-code-required.md" <<'EOF'
+    ## Verdict
+
+`reviewed` · S1 · `c623466`（base `993641e`）
+理由
+
+    ## Findings
+
+指摘なし。
+
+    ## Verification
+
+- テスト
+EOF
+fails_comment '先頭空白 4 個の正規見出しは見出しにしない' "$work/comment-indent-code-required.md"
+
+cat >"$work/comment-none.md" <<'EOF'
+## Verdict
+
+`reviewed` · S1 · `c623466`（base `993641e`）
+理由
+
+## Findings
+
+指摘なし。
+
+## Verification
+
+- テスト
+EOF
+"$comment_check" "$work/comment-none.md" >/dev/null || ng '指摘なしの COMMENT が落ちた'
+ok '指摘なしの COMMENT は通る'
+
+fails 'check-comment の引数が無い' "$comment_check"
+fails '無い本文' "$comment_check" "$work/none.md"
+
+: >"$work/review.method"
+"$comment_post" 9 aaa111 "$good" >/dev/null || ng '正しい COMMENT を投稿できなかった'
+grep -qx POST "$work/review.method" || ng 'comment.sh が COMMENT を投稿していない'
+ok 'comment.sh は正しい本文を投稿する'
+
+: >"$work/review.method"
+got=0
+"$comment_post" 9 aaa111 "$work/comment-verdict.md" >/dev/null 2>&1 || got=$?
+same '形の違う COMMENT は投稿しない' "$got" 1
+[ ! -s "$work/review.method" ] || ng '形の違う COMMENT を投稿した'
+ok '形の違う COMMENT は API を呼ばない'
+
+: >"$work/review.method"
+got=0
+"$comment_post" 9 aaa111 "$work/comment-indent-unknown-3.md" >/dev/null 2>&1 || got=$?
+same '先頭空白つきの知らない見出しは投稿しない' "$got" 1
+[ ! -s "$work/review.method" ] || ng '先頭空白つきの知らない見出しを投稿した'
+ok '先頭空白つきの知らない見出しは API を呼ばない'
+
+fails 'comment.sh の引数が足りない' "$comment_post" 9

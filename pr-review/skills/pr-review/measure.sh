@@ -95,6 +95,14 @@ while IFS= read -r path; do
 done < <(git -c core.quotePath=false diff --name-only --no-renames "$fork" HEAD)
 [ "$changed" -eq 1 ] || docs_only=0
 
+if [ "$docs_only" -eq 1 ]; then
+  next=no-review
+elif [ "$stage" = S0 ]; then
+  next=checks
+else
+  next=review
+fi
+
 printf 'fork=%s\n' "$fork"
 printf 'head=%s\n' "$head"
 printf 'from=%s\n' "$from"
@@ -105,3 +113,4 @@ printf 'important=%s\n' "$important_hit"
 printf 'deep=%s\n' "$deep"
 printf 'docs_only=%s\n' "$docs_only"
 printf 'stage=%s\n' "$stage"
+printf 'next=%s\n' "$next"
