@@ -61,8 +61,9 @@ has_label() {
 }
 
 load_pr() {
-  json=$(gh pr view "$number" --json headRefOid,labels)
+  json=$(gh pr view "$number" --json headRefOid,labels,updatedAt)
   head=$(json_field headRefOid <<<"$json")
+  updated=$(json_field updatedAt <<<"$json")
   [ -n "$head" ] || { printf 'PR の head が取れない\n' >&2; exit 2; }
 }
 
@@ -93,8 +94,12 @@ delete_lock() {
   return 1
 }
 
+age_sec() {
+  node -e 'const t=Date.parse(process.argv[1]); if (!Number.isFinite(t)) process.exit(1); process.stdout.write(String(Math.max(0, Math.floor((Date.now()-t)/1000))))' "$1"
+}
+
 reviewing_age() {
-  local events last
+  local events last age
   events=$(gh api --paginate "repos/{owner}/{repo}/issues/${number}/events?per_page=100")
   last=$(node -e '
     const rows=JSON.parse(require("fs").readFileSync(0,"utf8"));
@@ -103,11 +108,15 @@ reviewing_age() {
     const hit=list.filter((e)=>e && e.event==="labeled" && e.label && e.label.name===name).at(-1);
     process.stdout.write(hit && hit.created_at ? hit.created_at : "");
   ' "$reviewing" <<<"$events")
-  if [ -z "$last" ]; then
-    printf '0\n'
+  if [ -n "$last" ] && age=$(age_sec "$last"); then
+    printf '%s\n' "$age"
     return
   fi
-  node -e 'const t=Date.parse(process.argv[1]); process.stdout.write(String(Number.isFinite(t)?Math.max(0, Math.floor((Date.now()-t)/1000)):0))' "$last"
+  if [ -n "${updated:-}" ] && age=$(age_sec "$updated"); then
+    printf '%s\n' "$age"
+    return
+  fi
+  printf '%s\n' "$stale_sec"
 }
 
 fresh_reviewing() {
@@ -145,10 +154,27 @@ start_review() {
     taken
   fi
   if has_label "$reviewing"; then
-    remove_label "$reviewing"
+    delete_lock "$reviewing" || taken
+    load_pr
+    if fresh_reviewing; then
+      taken
+    fi
   fi
   if has_label "$review"; then
     delete_lock "$review" || taken
+    load_pr
+    if fresh_reviewing; then
+      taken
+    fi
+  else
+    load_pr
+    if has_label "$reviewing"; then
+      taken
+    fi
+  fi
+  load_pr
+  if has_label "$reviewing"; then
+    taken
   fi
   clear_exclusive "$reviewing"
   add_label "$reviewing"
@@ -209,7 +235,8 @@ docs_only_pr() {
     const list=Array.isArray(rows)?rows:[];
     const docs=/\.(md|png|jpe?g|gif|webp|svg|ico)$/i;
     if (!list.length) process.exit(1);
-    process.exit(list.every((f)=>docs.test(f.filename||f.path||""))?0:1);
+    const paths=(f)=>[f.filename, f.previous_filename, f.path].filter(Boolean);
+    process.exit(list.every((f)=>paths(f).length && paths(f).every((p)=>docs.test(p)))?0:1);
   ' <<<"$files"
 }
 
@@ -232,7 +259,7 @@ list_reviewing() {
 sweep() {
   local rows n
   rows=$(list_reviewing)
-  node -e 'const rows=JSON.parse(require("fs").readFileSync(0,"utf8")); for (const r of (Array.isArray(rows)?rows:[])) if (r && r.number) console.log(r.number)' <<<"$rows" |
+  node -e 'const rows=JSON.parse(require("fs").readFileSync(0,"utf8")); for (const r of (Array.isArray(rows)?rows:[])) if (r && r.number && r.pull_request) console.log(r.number)' <<<"$rows" |
   while IFS= read -r n; do
     [ -n "$n" ] || continue
     number=$n
