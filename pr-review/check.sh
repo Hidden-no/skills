@@ -634,3 +634,10 @@ ok '別ケースの依頼ラベルを外して開始する'
 
 fails 'ensure-labels の知らない引数' "$ensure" --nope
 fails 'sweep 以外の知らない操作' "$label" 9 done
+
+skill_md=$skill/SKILL.md
+grep -q '^## Verdict$' "$skill_md" || ng 'SKILL.md に ## Verdict が無い'
+grep -q '^## Findings$' "$skill_md" || ng 'SKILL.md に ## Findings が無い'
+grep -q '^## Verification$' "$skill_md" || ng 'SKILL.md に ## Verification が無い'
+grep -q '^## Not verified$' "$skill_md" || ng 'SKILL.md に ## Not verified が無い'
+ok 'COMMENT の見出しが SKILL.md にある'
