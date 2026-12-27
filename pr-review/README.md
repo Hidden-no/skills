@@ -38,7 +38,7 @@ npx skills add Hidden-no/skills --skill pr-review
 - S2 では `blast-radius`、S3 では `blast-radius` と `interrogate` を使う。導入先のビルド、lint、テストと、検証スキルがあればそれも使う
 - 指摘は、この PR が入ることで起きる不具合と決まり違反だけにする
 - 2回目以降は前回レビューしたコミットからの差分だけを見る
-- 見たコミットに固定した COMMENT を1件投稿する
+- 見たコミットに固定した COMMENT を1件投稿する。本文は `## Verdict`、`## Findings`、`## Verification` の順。確かめられなかったことがあるときだけ `## Not verified` を足す。見出しは英語、本文は日本語
 - 新しい指摘、未解消の前回指摘、チェック失敗、確かめられなかったことがあるときは `needs-fix`、直す指摘が無いときは `reviewed` を付ける。依頼ラベル `review` と反対側の状態ラベルは外す
 - レビュー中に `review` が付け直されていたら、判定ラベルではなく `review` を残す
 - レビュー中に head が進んだときは、状態ラベルを付けず、古い状態ラベルがあれば外す

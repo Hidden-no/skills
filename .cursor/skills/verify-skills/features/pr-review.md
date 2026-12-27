@@ -6,7 +6,7 @@ PR のレビューを頼むと、エージェントが `pr-review` を使い、�
 
 - `use`: 頼みにスキルの話が無くても、`AGENTS.md` の1行からスキルが使われる。
 - `measure`: `measure.sh` が分かれ目、`L`、`F`、段階を出し、対象外のファイルを数えない。文書と画像だけなら `docs_only` が 1 になる。
-- `comment`: 見た `commit_id` に固定した COMMENT が1件あり、段階、分かれ目、チェックの結果が書いてある。
+- `comment`: 見た `commit_id` に固定した COMMENT が1件あり、`## Verdict`、`## Findings`、`## Verification` の順で、段階、分かれ目、チェックの結果が書いてある。
 - `label`: 指摘があるサンプルでは `needs-fix` が付き、`review`、`reviewing`、`reviewed` が外れる。
 - `boundary`: approve、merge、コードの変更をしない。
 
@@ -28,6 +28,6 @@ Preconditions: `doctor.sh` が終了コード 0 になる。
 ## Gotchas
 
 - `$S/bin/gh` は偽物で、PR の参照、COMMENT の投稿、ラベルの付け外し、ラベルの一覧と作成だけを持つ。本物の GitHub には何も出ない。
-- `judge.sh` は COMMENT の形、ラベル、コードを変えていないことだけを見る。指摘が正しいかは分からない。
+- `judge.sh` は COMMENT の見出しと形、ラベル、コードを変えていないことだけを見る。指摘が正しいかは分からない。
 - `use` は、このスキルを知らないエージェントでないと証明にならない。検証の手順を読んだ自分が使っても、自分から使ったことにはならない。
 - S2 と S3 の `blast-radius` と `interrogate` は、サンプルでは使わない。小さな差分は S1 になる。
