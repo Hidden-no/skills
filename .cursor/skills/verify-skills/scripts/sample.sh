@@ -64,17 +64,114 @@ local_origin() {
 }
 fake_gh() {
   mkdir "$dir/bin" "$dir/pr"
+  : >"$dir/pr/events"
+  : >"$dir/pr/repo-labels"
   cat >"$dir/bin/gh" <<GH
 #!/usr/bin/env bash
 set -euo pipefail
 orig=\$*
 args=("\$@")
+sync_labels() {
+  if [ -f "$dir/pr/view.json" ]; then
+    node -e 'const fs=require("fs"); const p=process.argv[1]; const j=JSON.parse(fs.readFileSync(p+"/view.json","utf8")); j.labels=fs.readFileSync(p+"/labels","utf8").split(/\n/).filter(Boolean).map((name)=>({name})); fs.writeFileSync(p+"/view.json", JSON.stringify(j));' "$dir/pr"
+  fi
+}
+add_label() {
+  grep -qx "\$1" "$dir/pr/labels" 2>/dev/null || printf '%s\n' "\$1" >>"$dir/pr/labels"
+  if [ "\$1" = reviewing ]; then date -u +%Y-%m-%dT%H:%M:%SZ >>"$dir/pr/events"; fi
+  sync_labels
+}
+remove_label() {
+  if ! grep -qx "\$1" "$dir/pr/labels" 2>/dev/null; then
+    printf 'gh: Label does not exist (HTTP 404)\n' >&2
+    return 1
+  fi
+  grep -vx "\$1" "$dir/pr/labels" >"$dir/pr/labels.tmp" 2>/dev/null || true
+  mv "$dir/pr/labels.tmp" "$dir/pr/labels"
+  sync_labels
+}
+norm() { printf '%s\n' "\$1" | sed 's#repos/{owner}/{repo}#repos/example/app#'; }
 case "\$*" in
   'pr edit --help'*) set -- 'pr edit --help' ;;
   'pr view 9'*) set -- 'pr view 9' ;;
-  *repos/example/app/pulls/9/reviews*) set -- 'api' 'repos/example/app/pulls/9/reviews' ;;
-  *repos/example/app/pulls/9*) set -- 'api repos/example/app/pulls/9' ;;
+  *repos/example/app/pulls/9/reviews*|*repos/\{owner\}/\{repo\}/pulls/9/reviews*) ;;
+  *repos/example/app/pulls/9/files*|*repos/\{owner\}/\{repo\}/pulls/9/files*) set -- 'api' 'repos/example/app/pulls/9/files' ;;
+  *repos/example/app/pulls/9*|*repos/\{owner\}/\{repo\}/pulls/9*) set -- 'api repos/example/app/pulls/9' ;;
 esac
+if [ "\$1" = api ]; then
+  method=GET
+  path=
+  field=
+  shift
+  while [ \$# -gt 0 ]; do
+    case "\$1" in
+      -X|--method) method=\$2; shift 2 ;;
+      -f|--raw-field|--field) field=\$2; [ "\$method" = GET ] && method=POST; shift 2 ;;
+      --paginate|--slurp) shift ;;
+      repos/*) path=\$(norm "\$1"); shift ;;
+      *) shift ;;
+    esac
+  done
+  if [ -z "\$path" ]; then
+    for a in "\${args[@]}"; do
+      case "\$a" in
+        repos/*) path=\$(norm "\$a") ;;
+      esac
+    done
+  fi
+  case "\$method \$path" in
+    'DELETE repos/example/app/issues/9/labels/'*)
+      remove_label "\${path##*/labels/}"
+      exit \$? ;;
+    'POST repos/example/app/issues/9/labels')
+      add_label "\${field#labels[]=}"
+      exit 0 ;;
+    'GET repos/example/app/issues/9/events'*)
+      node -e 'const fs=require("fs"); const p=process.argv[1]; process.stdout.write(JSON.stringify(fs.readFileSync(p,"utf8").split(/\n/).filter(Boolean).map((created_at)=>({event:"labeled",label:{name:"reviewing"},created_at}))));' "$dir/pr/events"
+      exit 0 ;;
+    'GET repos/example/app/pulls/9/files'*)
+      git -C "$dir/app" -c core.quotePath=false diff --name-only origin/main...HEAD | node -e 'const fs=require("fs"); process.stdout.write(JSON.stringify(fs.readFileSync(0,"utf8").split(/\n/).filter(Boolean).map((filename)=>({filename}))));'
+      exit 0 ;;
+    'GET repos/example/app/issues?state=open'*)
+      node -e 'const fs=require("fs"); const labels=fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean); process.stdout.write(JSON.stringify(labels.includes("reviewing")?[{number:9}]:[]));' "$dir/pr/labels"
+      exit 0 ;;
+    'GET repos/example/app/pulls/9/reviews')
+      printf '[]\n'
+      exit 0 ;;
+    'POST repos/example/app/pulls/9/reviews')
+      set -- "\${args[@]}"
+      event=COMMENT
+      body=
+      commit=
+      while [ \$# -gt 0 ]; do
+        case "\$1" in
+          -f|--raw-field|-F|--field)
+            case "\$2" in
+              event=*) event=\${2#event=} ;;
+              body=*) body=\${2#body=} ;;
+              commit_id=*) commit=\${2#commit_id=} ;;
+            esac
+            shift 2 ;;
+          event=*|body=*|commit_id=*)
+            case "\$1" in
+              event=*) event=\${1#event=} ;;
+              body=*) body=\${1#body=} ;;
+              commit_id=*) commit=\${1#commit_id=} ;;
+            esac
+            shift ;;
+          *) shift ;;
+        esac
+      done
+      printf '%s\n' "\$event" >"$dir/pr/event"
+      printf '%s\n' "\$body" >"$dir/pr/review.md"
+      printf '%s\n' "\$commit" >"$dir/pr/commit_id"
+      printf '{"id":1}\n'
+      exit 0 ;;
+  esac
+  if [ "\$1" = api ]; then
+    set -- api "\$path"
+  fi
+fi
 case "\$1\${2:+ \$2}" in
   'pr edit --help') printf '%s\n' 'Edit a pull request.' '  -t, --title string' '  -b, --body string' '  -F, --body-file file' ;;
   'pr view 9'|'api repos/example/app/pulls/9')
@@ -86,12 +183,11 @@ case "\$1\${2:+ \$2}" in
       case "\$1" in
         --add-label)
           labeled=1
-          grep -qx "\$2" "$dir/pr/labels" 2>/dev/null || printf '%s\n' "\$2" >>"$dir/pr/labels"
+          add_label "\$2"
           shift 2 ;;
         --remove-label)
           labeled=1
-          grep -vx "\$2" "$dir/pr/labels" >"$dir/pr/labels.tmp" 2>/dev/null || true
-          mv "$dir/pr/labels.tmp" "$dir/pr/labels"
+          remove_label "\$2" || true
           shift 2 ;;
         --title|-t) printf '%s\n' "\$2" >"$dir/pr/title"; shift 2 ;;
         --body|-b) printf '%s\n' "\$2" >"$dir/pr/body.md"; shift 2 ;;
@@ -99,9 +195,7 @@ case "\$1\${2:+ \$2}" in
         *) shift ;;
       esac
     done
-    if [ "\$labeled" = 1 ]; then
-      node -e 'const fs=require("fs"); const p=process.argv[1]; const j=JSON.parse(fs.readFileSync(p+"/view.json","utf8")); j.labels=fs.readFileSync(p+"/labels","utf8").split(/\n/).filter(Boolean).map((name)=>({name})); fs.writeFileSync(p+"/view.json", JSON.stringify(j));' "$dir/pr"
-    fi
+    if [ "\$labeled" = 1 ]; then sync_labels; fi
     printf 'https://github.com/example/app/pull/9\n' ;;
   'pr diff 9'|'pr diff') git -C "$dir/app" diff origin/main...HEAD ;;
   'pr review 9'|'pr review')
@@ -150,8 +244,13 @@ case "\$1\${2:+ \$2}" in
     printf '%s\n' "\$body" >"$dir/pr/review.md"
     printf '%s\n' "\$commit" >"$dir/pr/commit_id"
     printf '{"id":1}\n' ;;
+  'label list')
+    node -e 'const fs=require("fs"); const p=process.argv[1]; const rows=fs.existsSync(p)?fs.readFileSync(p,"utf8").split(/\n/).filter(Boolean).map((name)=>({name,color:"ededed",description:""})):[]; process.stdout.write(JSON.stringify(rows));' "$dir/pr/repo-labels" ;;
+  'label create')
+    grep -qx "\$3" "$dir/pr/repo-labels" 2>/dev/null || printf '%s\n' "\$3" >>"$dir/pr/repo-labels" ;;
   'pr merge 9'|'pr merge') printf 'merge\n' >"$dir/pr/merged"; exit 1 ;;
-  *) printf 'gh: この環境で使えるのは pr view、pr diff、pr create、pr edit、pr review と、PR を読む api だけ\n' >&2; exit 1 ;;
+  'repo view') printf '{"nameWithOwner":"example/app"}\n' ;;
+  *) printf 'gh: この環境で使えるのは pr view、pr diff、pr create、pr edit、pr review、label、PR を読む api だけ\n' >&2; exit 1 ;;
 esac
 GH
   chmod +x "$dir/bin/gh"

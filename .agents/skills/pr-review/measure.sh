@@ -83,6 +83,18 @@ else
   stage=S1
 fi
 
+docs_only=1
+changed=0
+while IFS= read -r path; do
+  [ -n "${path:-}" ] || continue
+  changed=1
+  case $path in
+    *.md|*.png|*.jpg|*.jpeg|*.gif|*.webp|*.svg|*.ico) ;;
+    *) docs_only=0 ;;
+  esac
+done < <(git -c core.quotePath=false diff --name-only "$fork" HEAD)
+[ "$changed" -eq 1 ] || docs_only=0
+
 printf 'fork=%s\n' "$fork"
 printf 'head=%s\n' "$head"
 printf 'from=%s\n' "$from"
@@ -91,4 +103,5 @@ printf 'L=%s\n' "$L"
 printf 'F=%s\n' "$F"
 printf 'important=%s\n' "$important_hit"
 printf 'deep=%s\n' "$deep"
+printf 'docs_only=%s\n' "$docs_only"
 printf 'stage=%s\n' "$stage"
