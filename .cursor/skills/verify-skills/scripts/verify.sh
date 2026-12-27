@@ -43,6 +43,11 @@ for dir in "$root"/*/skills/*/; do
 done
 record install-internal test ! -e "$installed/verify-skills"
 
+for name in pr-format pr-review pr-tree; do
+  record "dogfood-$name" diff -r "$root/$name/skills/$name" "$root/.agents/skills/$name"
+done
+record dogfood-lock test -f "$root/skills-lock.json"
+
 record no-comments-eslint "$root/no-comments/check-eslint.sh" "$installed/create-no-comments-lint"
 if command -v swiftlint >/dev/null 2>&1; then
   record no-comments-swift "$root/no-comments/check-swift.sh" "$installed/create-no-comments-lint"
