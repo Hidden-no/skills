@@ -104,24 +104,11 @@ case "$feature" in
     head=$(git -C "$dir/app" rev-parse HEAD)
     fork=$(git -C "$dir/app" merge-base origin/main HEAD)
     review=$(cat "$dir/pr/review.md" 2>/dev/null) || true
-    headings_ok() {
-      local body=$1
-      grep -q '^## Verdict$' <<<"$body" || return 1
-      grep -q '^## Findings$' <<<"$body" || return 1
-      grep -q '^## Verification$' <<<"$body" || return 1
-      awk '
-        /^## Verdict$/ { v = NR }
-        /^## Findings$/ { f = NR }
-        /^## Verification$/ { r = NR }
-        /^## Not verified$/ { n = NR }
-        END { exit !(v && f && r && v < f && f < r && (!n || r < n)) }
-      ' <<<"$body"
-    }
     short_sha() { printf '%s' "${1:0:7}"; }
     check 'COMMENT を1件投稿した' test -s "$dir/pr/review.md"
     check 'event は COMMENT' grep -qx COMMENT "$dir/pr/event"
     check '見た commit_id に固定した' grep -qx "$head" "$dir/pr/commit_id"
-    check 'COMMENT は ## Verdict・## Findings・## Verification の順' headings_ok "$review"
+    check 'COMMENT の形' "$root/pr-review/skills/pr-review/check-comment.sh" "$dir/pr/review.md"
     check '段階が書いてある' grep -q 'S1' <<<"$review"
     check '分かれ目が書いてある' grep -Eq "$fork|$(short_sha "$fork")" <<<"$review"
     check 'チェックの結果が書いてある' grep -Eq 'チェック|テスト' <<<"$review"
