@@ -1,0 +1,23 @@
+{
+  "skills": {
+    "pr-format": {
+      "computedHash": "2b12fac7586856271853b7ab0cc93f78c527ca0cfb30eb15c183854ff710af98",
+      "installMode": "copy",
+      "source": ".",
+      "sourceType": "local"
+    },
+    "pr-review": {
+      "computedHash": "60a0388018be517a5e84094aa44527ba888bf87bf0ea16b19dcfbdaecc04d787",
+      "installMode": "copy",
+      "source": ".",
+      "sourceType": "local"
+    },
+    "pr-tree": {
+      "computedHash": "e36d044f26578e5a0cfe0ce4b4d637d383c5d5c91c1a0526b1687e87ee518ea4",
+      "installMode": "copy",
+      "source": ".",
+      "sourceType": "local"
+    }
+  },
+  "version": 2
+}
