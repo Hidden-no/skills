@@ -47,9 +47,10 @@ LC_ALL=C awk '
     fence = substr($0, RSTART, RLENGTH)
     next
   }
-  /^##?[ \t]/ {
+  /^ {0,3}##?[ \t]/ {
     close_section()
     heading = $0
+    sub(/^ {0,3}/, "", heading)
     sub(/[ \t]+$/, "", heading)
     name = heading
     sub(/^##?[ \t]+/, "", name)

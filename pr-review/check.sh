@@ -738,6 +738,96 @@ x
 EOF
 fails_comment '知らない見出しの COMMENT' "$work/comment-unknown.md"
 
+indent_unknown() {
+  local n=$1 pad file
+  pad=$(printf '%*s' "$n" '')
+  file=$work/comment-indent-unknown-$n.md
+  cat >"$file" <<EOF
+## Verdict
+
+\`reviewed\` · S1 · \`c623466\`（base \`993641e\`）
+理由
+
+## Findings
+
+指摘なし。
+
+## Verification
+
+- テスト
+
+${pad}## Summary
+
+x
+EOF
+  fails_comment "先頭空白 ${n} 個の知らない見出し" "$file"
+}
+indent_unknown 1
+indent_unknown 2
+indent_unknown 3
+
+indent_ok() {
+  local n=$1 pad file
+  pad=$(printf '%*s' "$n" '')
+  file=$work/comment-indent-ok-$n.md
+  cat >"$file" <<EOF
+${pad}## Verdict
+
+\`reviewed\` · S1 · \`c623466\`（base \`993641e\`）
+理由
+
+${pad}## Findings
+
+指摘なし。
+
+${pad}## Verification
+
+- テスト
+EOF
+  "$comment_check" "$file" >/dev/null || ng "先頭空白 ${n} 個の正規見出しが落ちた"
+  ok "先頭空白 ${n} 個の正規見出しは通る"
+}
+indent_ok 1
+indent_ok 2
+indent_ok 3
+
+cat >"$work/comment-indent-code.md" <<'EOF'
+## Verdict
+
+`reviewed` · S1 · `c623466`（base `993641e`）
+理由
+
+## Findings
+
+指摘なし。
+
+## Verification
+
+- テスト
+
+    ## Summary
+
+x
+EOF
+"$comment_check" "$work/comment-indent-code.md" >/dev/null || ng '先頭空白 4 個の ## は見出しではないので落ちた'
+ok '先頭空白 4 個の ## は見出しにしない'
+
+cat >"$work/comment-indent-code-required.md" <<'EOF'
+    ## Verdict
+
+`reviewed` · S1 · `c623466`（base `993641e`）
+理由
+
+    ## Findings
+
+指摘なし。
+
+    ## Verification
+
+- テスト
+EOF
+fails_comment '先頭空白 4 個の正規見出しは見出しにしない' "$work/comment-indent-code-required.md"
+
 cat >"$work/comment-none.md" <<'EOF'
 ## Verdict
 
@@ -769,5 +859,12 @@ got=0
 same '形の違う COMMENT は投稿しない' "$got" 1
 [ ! -s "$work/review.method" ] || ng '形の違う COMMENT を投稿した'
 ok '形の違う COMMENT は API を呼ばない'
+
+: >"$work/review.method"
+got=0
+"$comment_post" 9 aaa111 "$work/comment-indent-unknown-3.md" >/dev/null 2>&1 || got=$?
+same '先頭空白つきの知らない見出しは投稿しない' "$got" 1
+[ ! -s "$work/review.method" ] || ng '先頭空白つきの知らない見出しを投稿した'
+ok '先頭空白つきの知らない見出しは API を呼ばない'
 
 fails 'comment.sh の引数が足りない' "$comment_post" 9
