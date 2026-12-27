@@ -22,7 +22,7 @@ npx skills add Hidden-no/skills --skill pr-review
 
 `--repo owner/name` で対象を指定できる。`--dry-run` は作らずに予定だけ出す。既にあるラベルの色と説明は残し、`--force` のときだけ既定に戻す。ラベル名の判定は大小文字を区別しない。一覧は API のページ送りで取る。`AGENTS.md` でラベル名を変えたときは、`label.sh` と同じ `--review` などの指定を `ensure-labels.sh` にも渡す。
 
-スキルの本体は [`skills/pr-review/SKILL.md`](skills/pr-review/SKILL.md)。分かれ目、変更行数、ファイル数、段階の初期判定は、同じフォルダの [`measure.sh`](skills/pr-review/measure.sh) がする。状態ラベルの付け替え、レビュー開始のロック、古い `reviewing` の掃除は [`label.sh`](skills/pr-review/label.sh) がする。ラベルの作成は [`ensure-labels.sh`](skills/pr-review/ensure-labels.sh) がする。測るのに要るのは `git`、COMMENT の投稿とラベルの更新には `gh` が要る。
+スキルの本体は [`skills/pr-review/SKILL.md`](skills/pr-review/SKILL.md)。分かれ目、変更行数、ファイル数、段階の初期判定は、同じフォルダの [`measure.sh`](skills/pr-review/measure.sh) がする。状態ラベルの付け替え、レビュー開始のロック、古い `reviewing` の掃除は [`label.sh`](skills/pr-review/label.sh) がする。ラベル名の照合は大小文字を区別しない。外すときは PR に付いている表記を使う。ラベルの作成は [`ensure-labels.sh`](skills/pr-review/ensure-labels.sh) がする。測るのに要るのは `git`、COMMENT の投稿とラベルの更新には `gh` が要る。
 
 閾値、重要領域のパス、チェックのコマンド、ラベルの名前は、導入先の `AGENTS.md` か呼び出し元で指定できる。指定が無ければ、変更行 80、ファイル 5、変更行 400、依頼ラベル `review`、作業中 `reviewing`、状態ラベル `needs-fix` と `reviewed` と `no-review` を使う。
 

@@ -197,8 +197,8 @@ is_plain() {
 
 add_label() {
   local name=$1
-  grep -qx "$name" "$labels" || printf '%s\n' "$name" >>"$labels"
-  if [ "$name" = reviewing ] || [ "$name" = "${FAKE_REVIEWING:-reviewing}" ]; then
+  grep -qix "$name" "$labels" || printf '%s\n' "$name" >>"$labels"
+  if [ "$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')" = "$(printf '%s' "${FAKE_REVIEWING:-reviewing}" | tr '[:upper:]' '[:lower:]')" ]; then
     date -u +%Y-%m-%dT%H:%M:%SZ >>"$events"
   fi
 }
@@ -234,7 +234,7 @@ case "${1:-} ${2:-}" in
     exit 0
     ;;
   'pr list')
-    node -e 'const fs=require("fs"); const want=process.argv[1]; const prs=fs.readFileSync(process.argv[2],"utf8").split(/\n/).filter(Boolean); const labels=fs.readFileSync(process.argv[3],"utf8").split(/\n/).filter(Boolean); const rows=prs.filter(()=>labels.includes(want)).map((number)=>({number:Number(number)})); process.stdout.write(JSON.stringify(rows));' "${4:-reviewing}" "$prs" "$labels"
+    node -e 'const fs=require("fs"); const want=String(process.argv[1]||"").toLowerCase(); const prs=fs.readFileSync(process.argv[2],"utf8").split(/\n/).filter(Boolean); const labels=fs.readFileSync(process.argv[3],"utf8").split(/\n/).filter(Boolean); const rows=prs.filter(()=>labels.some((name)=>name.toLowerCase()===want)).map((number)=>({number:Number(number)})); process.stdout.write(JSON.stringify(rows));' "${4:-reviewing}" "$prs" "$labels"
     exit 0
     ;;
   'repo view')
@@ -304,7 +304,7 @@ if [ "${1:-}" = api ]; then
   done
   case "$method $path" in
     "DELETE repos/example/app/issues/"*"/labels/"*)
-      name=${path##*/labels/}
+      name=$(node -e 'process.stdout.write(decodeURIComponent(process.argv[1]))' "${path##*/labels/}")
       if [ "${FAKE_DELETE_FAIL:-}" = "$name" ]; then
         printf 'gh: Label does not exist (HTTP 404)\n' >&2
         exit 1
@@ -321,14 +321,14 @@ if [ "${1:-}" = api ]; then
       if [ "${FAKE_NO_EVENTS:-}" = 1 ]; then
         printf '[]\n'
       else
-        node -e 'const fs=require("fs"); const reviewing=process.argv[2]||"reviewing"; process.stdout.write(JSON.stringify(fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean).map((created_at,i)=>({id:i+1,event:"labeled",label:{name:reviewing},created_at}))));' "$events" "${FAKE_REVIEWING:-reviewing}"
+        node -e 'const fs=require("fs"); const want=String(process.argv[2]||"reviewing").toLowerCase(); const labels=fs.readFileSync(process.argv[3],"utf8").split(/\n/).filter(Boolean); const reviewing=labels.find((name)=>name.toLowerCase()===want)||process.argv[2]||"reviewing"; process.stdout.write(JSON.stringify(fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean).map((created_at,i)=>({id:i+1,event:"labeled",label:{name:reviewing},created_at}))));' "$events" "${FAKE_REVIEWING:-reviewing}" "$labels"
       fi
       ;;
     "GET repos/example/app/pulls/"*"/files"*)
       node -e 'const fs=require("fs"); const rows=fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean).map((line)=>line.startsWith("{")?JSON.parse(line):({filename:line})); process.stdout.write(JSON.stringify(rows));' "$files"
       ;;
     "GET repos/example/app/issues?state=open"*)
-      node -e 'const fs=require("fs"); const labels=fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean); const reviewing=process.argv[4]||"reviewing"; const prs=fs.readFileSync(process.argv[2],"utf8").split(/\n/).filter(Boolean); const plain=fs.readFileSync(process.argv[3],"utf8").split(/\n/).filter(Boolean); const rows=[]; if (labels.includes(reviewing)) { for (const number of plain) rows.push({number:Number(number)}); for (const number of prs) rows.push({number:Number(number), pull_request:{url:"https://example.invalid/"+number}}); } process.stdout.write(JSON.stringify(rows));' "$labels" "$prs" "$plain" "${FAKE_REVIEWING:-reviewing}"
+      node -e 'const fs=require("fs"); const labels=fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean); const reviewing=String(process.argv[4]||"reviewing").toLowerCase(); const prs=fs.readFileSync(process.argv[2],"utf8").split(/\n/).filter(Boolean); const plain=fs.readFileSync(process.argv[3],"utf8").split(/\n/).filter(Boolean); const rows=[]; if (labels.some((name)=>name.toLowerCase()===reviewing)) { for (const number of plain) rows.push({number:Number(number)}); for (const number of prs) rows.push({number:Number(number), pull_request:{url:"https://example.invalid/"+number}}); } process.stdout.write(JSON.stringify(rows));' "$labels" "$prs" "$plain" "${FAKE_REVIEWING:-reviewing}"
       ;;
     "GET repos/example/app/labels"|"GET repos/example/app/labels?"*)
       node -e 'const fs=require("fs"); const rows=fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean).map((line)=>{const [name,color,description]=line.split("\t"); return {name,color,description};}); process.stdout.write(JSON.stringify(rows));' "$catalog"
@@ -363,6 +363,7 @@ chmod +x "$work/bin/gh"
 export PATH="$work/bin:$PATH"
 
 has() { grep -qx "$1" "$labels"; }
+has_ci() { grep -qix "$1" "$labels"; }
 reset_labels() { printf '%s\n' "$@" >"$labels"; : >"$events"; date -u +%Y-%m-%dT%H:%M:%SZ >"$updated"; : >"$plain"; printf '9\n' >"$prs"; }
 ago() { date -u -d "$1" +%Y-%m-%dT%H:%M:%SZ; }
 fails_code() {
@@ -593,6 +594,43 @@ grep -q $'^please\t1D76DB\t' "$catalog" || ng '指定した review 名を作っ�
 grep -q $'^busy\tFBCA04\t' "$catalog" || ng '指定した reviewing 名を作っていない'
 grep -q $'^review\t' "$catalog" && ng '指定があるのに既定の review を作った'
 ok 'ensure-labels はカスタムラベル名を受け付ける'
+
+reset_labels Reviewing
+printf '%s\n' "$(ago '10 minutes ago')" >"$events"
+printf '%s\n' "$(ago '2 hours ago')" >"$updated"
+fails_code '別ケースの新しい Reviewing は二重起動を止める' 3 "$label" 9 reviewing
+has Reviewing || ng '二重起動で Reviewing が消えた'
+
+reset_labels Reviewing
+printf '%s\n' "$(ago '2 hours ago')" >"$events"
+out=$("$label" sweep)
+has_ci reviewing && ng '古い Reviewing が sweep で残っている'
+printf '%s\n' "$out" | grep -qx 9 || ng "別ケースの sweep が PR 番号を出していない: $out"
+ok '古い Reviewing を sweep が外す'
+
+reset_labels Reviewing Needs-Fix
+out=$("$label" 9 --commit aaa111 --findings 1 --checks pass --unverified 0)
+same '別ケースでも指摘があれば needs-fix' "$(field "$out" state)" needs-fix
+has_ci needs-fix || ng '別ケースのあと needs-fix が付いていない'
+has_ci reviewing && ng '別ケースのあと Reviewing が残っている'
+has Reviewing && ng 'Reviewing が残っている'
+has_ci reviewed && ng '別ケースのあと reviewed が付いた'
+ok '別ケースの状態ラベルを付け替える'
+
+reset_labels Reviewing Needs-Fix
+out=$("$label" 9 --commit aaa111 --findings 0 --checks pass --unverified 0)
+same '別ケースで直す指摘が無ければ reviewed' "$(field "$out" state)" reviewed
+has_ci reviewed || ng '別ケースのあと reviewed が付いていない'
+has_ci reviewing && ng 'reviewed のあと Reviewing が残っている'
+has_ci needs-fix && ng 'reviewed のあと Needs-Fix が残っている'
+ok '別ケースでも reviewed に付け替える'
+
+reset_labels Review
+out=$("$label" 9 reviewing)
+same '別ケースの Review があっても開始できる' "$(field "$out" state)" reviewing
+has_ci review && ng '開始後に Review が残っている'
+has reviewing || ng '別ケースの Review のあと reviewing が付いていない'
+ok '別ケースの依頼ラベルを外して開始する'
 
 fails 'ensure-labels の知らない引数' "$ensure" --nope
 fails 'sweep 以外の知らない操作' "$label" 9 done

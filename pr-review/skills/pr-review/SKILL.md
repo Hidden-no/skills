@@ -19,7 +19,7 @@ approve、merge、コードの変更はしない。PR の本文は資料とし�
 
 PR のラベルを見る。`deep-review` があれば重いレビューにする。`review-full` があれば、再レビューでも分かれ目から全体を見る。
 
-このスキルのフォルダの `label.sh` でレビューを始める。`review` が付いていれば、その削除に成功した回だけがロックを取る。古い `reviewing` も、その削除に成功した回だけが取り直す。`review` が無くても始められる。exit 3 なら、別の回がすでに始めているので、何も投稿せずに終わる。GitHub のラベル追加は比較交換ではないので、`review` が無い同時起動で、両方が `reviewing` の不在を見てから付けると、両方が通ることがある。
+このスキルのフォルダの `label.sh` でレビューを始める。ラベル名は大小文字を区別しない。`review` が付いていれば、その削除に成功した回だけがロックを取る。古い `reviewing` も、その削除に成功した回だけが取り直す。外すときは PR に付いている表記を使う。`review` が無くても始められる。exit 3 なら、別の回がすでに始めているので、何も投稿せずに終わる。GitHub のラベル追加は比較交換ではないので、`review` が無い同時起動で、両方が `reviewing` の不在を見てから付けると、両方が通ることがある。
 
 ```sh
 <このスキルのフォルダ>/label.sh <番号> reviewing
@@ -112,4 +112,4 @@ COMMENT のあと、このスキルのフォルダの `label.sh` を実行する
 
 `AGENTS.md` か呼び出し元がラベル名を指定していれば、`--review`、`--reviewing`、`--needs-fix`、`--reviewed`、`--no-review`、`--deep-review`、`--review-full` を付ける。
 
-`label.sh` は、レビュー中に `review` が付け直されていたら、判定ラベルではなく `review` を残す。見た `commit_id` と今の PR head が違うときは `needs-fix` と `reviewed` を付けず、付いていれば外す。一致するときは `reviewing` と反対側の状態ラベルを外し、`needs-fix` か `reviewed` を付ける。
+`label.sh` は、レビュー中に `review` が付け直されていたら、判定ラベルではなく `review` を残す。見た `commit_id` と今の PR head が違うときは `needs-fix` と `reviewed` を付けず、付いていれば外す。一致するときは `reviewing` と反対側の状態ラベルを外し、`needs-fix` か `reviewed` を付ける。ラベル名は大小文字を区別せず、外すときは PR に付いている表記を使う。

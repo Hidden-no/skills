@@ -57,7 +57,16 @@ json_field() {
 
 has_label() {
   local name=$1
-  node -e 'const j=JSON.parse(require("fs").readFileSync(0,"utf8")); const n=process.argv[1]; process.exit((j.labels||[]).some((l)=> (l.name||l)===n)?0:1)' "$name" <<<"$json"
+  node -e 'const j=JSON.parse(require("fs").readFileSync(0,"utf8")); const n=String(process.argv[1]||"").toLowerCase(); process.exit((j.labels||[]).some((l)=> String(l.name||l).toLowerCase()===n)?0:1)' "$name" <<<"$json"
+}
+
+actual_label() {
+  local name=$1
+  node -e 'const j=JSON.parse(require("fs").readFileSync(0,"utf8")); const n=String(process.argv[1]||"").toLowerCase(); const hit=(j.labels||[]).find((l)=> String(l.name||l).toLowerCase()===n); process.stdout.write(hit ? String(hit.name||hit) : "");' "$name" <<<"$json"
+}
+
+same_label() {
+  [ "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" = "$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')" ]
 }
 
 load_pr() {
@@ -77,15 +86,19 @@ add_label() {
 }
 
 remove_label() {
-  local name=$1
-  gh api -X DELETE "repos/{owner}/{repo}/issues/${number}/labels/$(enc "$name")" >/dev/null 2>&1 || true
+  local name=$1 actual
+  actual=$(actual_label "$name")
+  [ -n "$actual" ] || actual=$name
+  gh api -X DELETE "repos/{owner}/{repo}/issues/${number}/labels/$(enc "$actual")" >/dev/null 2>&1 || true
   json=$(gh pr view "$number" --json headRefOid,labels)
 }
 
 delete_lock() {
-  local name=$1 err
+  local name=$1 actual err
+  actual=$(actual_label "$name")
+  [ -n "$actual" ] || return 1
   err=$(mktemp)
-  if gh api -X DELETE "repos/{owner}/{repo}/issues/${number}/labels/$(enc "$name")" >/dev/null 2>"$err"; then
+  if gh api -X DELETE "repos/{owner}/{repo}/issues/${number}/labels/$(enc "$actual")" >/dev/null 2>"$err"; then
     rm -f "$err"
     json=$(gh pr view "$number" --json headRefOid,labels)
     return 0
@@ -105,7 +118,7 @@ reviewing_age() {
     const rows=JSON.parse(require("fs").readFileSync(0,"utf8"));
     const name=process.argv[1];
     const list=Array.isArray(rows)?rows:[];
-    const hit=list.filter((e)=>e && e.event==="labeled" && e.label && e.label.name===name).at(-1);
+    const hit=list.filter((e)=>e && e.event==="labeled" && e.label && String(e.label.name||"").toLowerCase()===String(name||"").toLowerCase()).at(-1);
     process.stdout.write(hit && hit.created_at ? hit.created_at : "");
   ' "$reviewing" <<<"$events")
   if [ -n "$last" ] && age=$(age_sec "$last"); then
@@ -132,7 +145,7 @@ clear_exclusive() {
   local keep=${1:-} name
   while IFS= read -r name; do
     [ -n "$name" ] || continue
-    [ "$name" = "$keep" ] && continue
+    same_label "$name" "$keep" && continue
     if has_label "$name"; then
       remove_label "$name"
     fi
