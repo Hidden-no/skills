@@ -133,7 +133,10 @@ if [ "\$1" = api ]; then
       git -C "$dir/app" -c core.quotePath=false diff --name-only origin/main...HEAD | node -e 'const fs=require("fs"); process.stdout.write(JSON.stringify(fs.readFileSync(0,"utf8").split(/\n/).filter(Boolean).map((filename)=>({filename}))));'
       exit 0 ;;
     'GET repos/example/app/issues?state=open'*)
-      node -e 'const fs=require("fs"); const labels=fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean); process.stdout.write(JSON.stringify(labels.includes("reviewing")?[{number:9}]:[]));' "$dir/pr/labels"
+      node -e 'const fs=require("fs"); const labels=fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean); process.stdout.write(JSON.stringify(labels.includes("reviewing")?[{number:9,pull_request:{url:"https://github.com/example/app/pull/9"}}]:[]));' "$dir/pr/labels"
+      exit 0 ;;
+    'GET repos/example/app/labels'*)
+      node -e 'const fs=require("fs"); const p=process.argv[1]; const rows=fs.existsSync(p)?fs.readFileSync(p,"utf8").split(/\n/).filter(Boolean).map((name)=>({name,color:"ededed",description:""})):[]; process.stdout.write(JSON.stringify(rows));' "$dir/pr/repo-labels"
       exit 0 ;;
     'GET repos/example/app/pulls/9/reviews')
       printf '[]\n'

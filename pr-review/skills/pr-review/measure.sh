@@ -92,7 +92,7 @@ while IFS= read -r path; do
     *.md|*.png|*.jpg|*.jpeg|*.gif|*.webp|*.svg|*.ico) ;;
     *) docs_only=0 ;;
   esac
-done < <(git -c core.quotePath=false diff --name-only "$fork" HEAD)
+done < <(git -c core.quotePath=false diff --name-only --no-renames "$fork" HEAD)
 [ "$changed" -eq 1 ] || docs_only=0
 
 printf 'fork=%s\n' "$fork"

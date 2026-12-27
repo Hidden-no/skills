@@ -60,6 +60,19 @@ out=$("$measure" main)
 same '文書と画像だけなら docs_only' "$(field "$out" docs_only)" 1
 same '文書と画像だけなら S0' "$(field "$out" stage)" S0
 
+git checkout -qb rename-js-md main
+git mv src.js notes.md
+save rename-js-md
+out=$("$measure" main)
+same 'js から md へのリネームは docs_only でない' "$(field "$out" docs_only)" 0
+
+git checkout -qb delete-code-add-doc main
+git rm -q src.js
+printf 'note\n' >NOTES.md
+save delete-code-add-doc
+out=$("$measure" main)
+same 'コード削除と文書追加は docs_only でない' "$(field "$out" docs_only)" 0
+
 git checkout -qb small main
 printf 'two\n' >>src.js
 save small
@@ -147,14 +160,18 @@ headfile=$work/head
 events=$work/events
 files=$work/files
 prs=$work/prs
+plain=$work/plain
 catalog=$work/catalog
+updated=$work/updated
 mkdir -p "$work/bin"
 printf 'aaa111\n' >"$headfile"
 printf 'review\nreviewed\n' >"$labels"
 : >"$events"
 printf 'src/a.js\n' >"$files"
 printf '9\n' >"$prs"
+: >"$plain"
 : >"$catalog"
+date -u +%Y-%m-%dT%H:%M:%SZ >"$updated"
 export FAKE_GH_WORK=$work
 cat >"$work/bin/gh" <<'GH'
 #!/usr/bin/env bash
@@ -165,17 +182,23 @@ headfile=$work/head
 events=$work/events
 files=$work/files
 prs=$work/prs
+plain=$work/plain
 catalog=$work/catalog
+updated=$work/updated
 if [[ "$*" == *--help* ]]; then printf 'usage\n'; exit 0; fi
 
 json_labels() {
-  node -e 'const fs=require("fs"); const labels=fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean).map((name)=>({name})); process.stdout.write(JSON.stringify({headRefOid: fs.readFileSync(process.argv[2],"utf8").trim(), labels, files: fs.readFileSync(process.argv[3],"utf8").split(/\n/).filter(Boolean).map((path)=>({path}))}));' "$labels" "$headfile" "$files"
+  node -e 'const fs=require("fs"); const labels=fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean).map((name)=>({name})); process.stdout.write(JSON.stringify({headRefOid: fs.readFileSync(process.argv[2],"utf8").trim(), updatedAt: fs.readFileSync(process.argv[4],"utf8").trim(), labels, files: fs.readFileSync(process.argv[3],"utf8").split(/\n/).filter(Boolean).map((path)=>({path}))}));' "$labels" "$headfile" "$files" "$updated"
+}
+
+is_plain() {
+  grep -qx "$1" "$plain" 2>/dev/null
 }
 
 add_label() {
   local name=$1
-  grep -qx "$name" "$labels" || printf '%s\n' "$name" >>"$labels"
-  if [ "$name" = reviewing ] || [ "$name" = "${FAKE_REVIEWING:-reviewing}" ]; then
+  grep -qix "$name" "$labels" || printf '%s\n' "$name" >>"$labels"
+  if [ "$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')" = "$(printf '%s' "${FAKE_REVIEWING:-reviewing}" | tr '[:upper:]' '[:lower:]')" ]; then
     date -u +%Y-%m-%dT%H:%M:%SZ >>"$events"
   fi
 }
@@ -192,6 +215,10 @@ remove_label() {
 
 case "${1:-} ${2:-}" in
   'pr view')
+    if is_plain "${3:-}"; then
+      printf 'no pull requests found for branch\n' >&2
+      exit 1
+    fi
     json_labels
     exit 0
     ;;
@@ -207,7 +234,7 @@ case "${1:-} ${2:-}" in
     exit 0
     ;;
   'pr list')
-    node -e 'const fs=require("fs"); const want=process.argv[1]; const prs=fs.readFileSync(process.argv[2],"utf8").split(/\n/).filter(Boolean); const labels=fs.readFileSync(process.argv[3],"utf8").split(/\n/).filter(Boolean); const rows=prs.filter(()=>labels.includes(want)).map((number)=>({number:Number(number)})); process.stdout.write(JSON.stringify(rows));' "${4:-reviewing}" "$prs" "$labels"
+    node -e 'const fs=require("fs"); const want=String(process.argv[1]||"").toLowerCase(); const prs=fs.readFileSync(process.argv[2],"utf8").split(/\n/).filter(Boolean); const labels=fs.readFileSync(process.argv[3],"utf8").split(/\n/).filter(Boolean); const rows=prs.filter(()=>labels.some((name)=>name.toLowerCase()===want)).map((number)=>({number:Number(number)})); process.stdout.write(JSON.stringify(rows));' "${4:-reviewing}" "$prs" "$labels"
     exit 0
     ;;
   'repo view')
@@ -215,7 +242,16 @@ case "${1:-} ${2:-}" in
     exit 0
     ;;
   'label list')
-    node -e 'const fs=require("fs"); const rows=fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean).map((line)=>{const [name,color,description]=line.split("\t"); return {name,color,description};}); process.stdout.write(JSON.stringify(rows));' "$catalog"
+    limit=
+    shift 2
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --limit|-L) limit=$2; shift 2 ;;
+        --json|--jq|-q|--repo|-R) shift 2 ;;
+        *) shift ;;
+      esac
+    done
+    node -e 'const fs=require("fs"); const limit=process.argv[2]; let rows=fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean).map((line)=>{const [name,color,description]=line.split("\t"); return {name,color,description};}); if (limit) rows=rows.slice(0, Number(limit)); process.stdout.write(JSON.stringify(rows));' "$catalog" "$limit"
     exit 0
     ;;
   'label create')
@@ -233,9 +269,10 @@ case "${1:-} ${2:-}" in
         *) shift ;;
       esac
     done
-    if grep -q "^${name}	" "$catalog"; then
+    existing=$(awk -F '\t' -v n="$name" 'tolower($1)==tolower(n){print $1; exit}' "$catalog")
+    if [ -n "$existing" ]; then
       if [ "$force" = 1 ]; then
-        grep -v "^${name}	" "$catalog" >"$catalog.tmp" || true
+        awk -F '\t' -v n="$existing" 'tolower($1)!=tolower(n)' "$catalog" >"$catalog.tmp" || true
         mv "$catalog.tmp" "$catalog"
       else
         printf 'label already exists\n' >&2
@@ -267,7 +304,11 @@ if [ "${1:-}" = api ]; then
   done
   case "$method $path" in
     "DELETE repos/example/app/issues/"*"/labels/"*)
-      name=${path##*/labels/}
+      name=$(node -e 'process.stdout.write(decodeURIComponent(process.argv[1]))' "${path##*/labels/}")
+      if [ "${FAKE_DELETE_FAIL:-}" = "$name" ]; then
+        printf 'gh: Label does not exist (HTTP 404)\n' >&2
+        exit 1
+      fi
       remove_label "$name"
       ;;
     "POST repos/example/app/issues/"*"/labels")
@@ -277,18 +318,26 @@ if [ "${1:-}" = api ]; then
       node -e 'const fs=require("fs"); process.stdout.write(JSON.stringify(fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean).map((name)=>({name}))));' "$labels"
       ;;
     "GET repos/example/app/issues/"*"/events"*)
-      node -e 'const fs=require("fs"); const reviewing=process.argv[2]||"reviewing"; process.stdout.write(JSON.stringify(fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean).map((created_at)=>({event:"labeled",label:{name:reviewing},created_at}))));' "$events" "${FAKE_REVIEWING:-reviewing}"
+      if [ "${FAKE_NO_EVENTS:-}" = 1 ]; then
+        printf '[]\n'
+      else
+        node -e 'const fs=require("fs"); const want=String(process.argv[2]||"reviewing").toLowerCase(); const labels=fs.readFileSync(process.argv[3],"utf8").split(/\n/).filter(Boolean); const reviewing=labels.find((name)=>name.toLowerCase()===want)||process.argv[2]||"reviewing"; process.stdout.write(JSON.stringify(fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean).map((created_at,i)=>({id:i+1,event:"labeled",label:{name:reviewing},created_at}))));' "$events" "${FAKE_REVIEWING:-reviewing}" "$labels"
+      fi
       ;;
     "GET repos/example/app/pulls/"*"/files"*)
-      node -e 'const fs=require("fs"); process.stdout.write(JSON.stringify(fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean).map((filename)=>({filename}))));' "$files"
+      node -e 'const fs=require("fs"); const rows=fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean).map((line)=>line.startsWith("{")?JSON.parse(line):({filename:line})); process.stdout.write(JSON.stringify(rows));' "$files"
       ;;
     "GET repos/example/app/issues?state=open"*)
-      node -e 'const fs=require("fs"); const labels=fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean); const reviewing=process.argv[3]||"reviewing"; const prs=fs.readFileSync(process.argv[2],"utf8").split(/\n/).filter(Boolean); process.stdout.write(JSON.stringify(labels.includes(reviewing)?prs.map((number)=>({number:Number(number)})):[]));' "$labels" "$prs" "${FAKE_REVIEWING:-reviewing}"
+      node -e 'const fs=require("fs"); const labels=fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean); const reviewing=String(process.argv[4]||"reviewing").toLowerCase(); const prs=fs.readFileSync(process.argv[2],"utf8").split(/\n/).filter(Boolean); const plain=fs.readFileSync(process.argv[3],"utf8").split(/\n/).filter(Boolean); const rows=[]; if (labels.some((name)=>name.toLowerCase()===reviewing)) { for (const number of plain) rows.push({number:Number(number)}); for (const number of prs) rows.push({number:Number(number), pull_request:{url:"https://example.invalid/"+number}}); } process.stdout.write(JSON.stringify(rows));' "$labels" "$prs" "$plain" "${FAKE_REVIEWING:-reviewing}"
+      ;;
+    "GET repos/example/app/labels"|"GET repos/example/app/labels?"*)
+      node -e 'const fs=require("fs"); const rows=fs.readFileSync(process.argv[1],"utf8").split(/\n/).filter(Boolean).map((line)=>{const [name,color,description]=line.split("\t"); return {name,color,description};}); process.stdout.write(JSON.stringify(rows));' "$catalog"
       ;;
     "GET repos/example/app/labels/"*)
       name=${path##*/labels/}
-      if grep -q "^${name}	" "$catalog"; then
-        node -e 'const fs=require("fs"); const name=process.argv[2]; const line=fs.readFileSync(process.argv[1],"utf8").split(/\n/).find((row)=>row.startsWith(name+"\t")); const [n,color,description]=line.split("\t"); process.stdout.write(JSON.stringify({name:n,color,description}));' "$catalog" "$name"
+      line=$(awk -F '\t' -v n="$name" 'tolower($1)==tolower(n){print; exit}' "$catalog")
+      if [ -n "$line" ]; then
+        node -e 'const line=process.argv[1]; const [n,color,description]=line.split("\t"); process.stdout.write(JSON.stringify({name:n,color,description}));' "$line"
       else
         printf 'gh: Not Found (HTTP 404)\n' >&2
         exit 1
@@ -314,7 +363,8 @@ chmod +x "$work/bin/gh"
 export PATH="$work/bin:$PATH"
 
 has() { grep -qx "$1" "$labels"; }
-reset_labels() { printf '%s\n' "$@" >"$labels"; : >"$events"; }
+has_ci() { grep -qix "$1" "$labels"; }
+reset_labels() { printf '%s\n' "$@" >"$labels"; : >"$events"; date -u +%Y-%m-%dT%H:%M:%SZ >"$updated"; : >"$plain"; printf '9\n' >"$prs"; }
 ago() { date -u -d "$1" +%Y-%m-%dT%H:%M:%SZ; }
 fails_code() {
   local name=$1 want=$2 got=0
@@ -413,6 +463,16 @@ printf 'src/a.js\n' >"$files"
 reset_labels
 fails 'コードがある PR に no-review は付けない' "$label" 9 no-review
 
+printf '%s\n' '{"filename":"notes.md","previous_filename":"src.js","status":"renamed"}' >"$files"
+reset_labels
+fails 'js から md へのリネームに no-review は付けない' "$label" 9 no-review
+
+printf '%s\n' '{"filename":"src.js","status":"removed"}' '{"filename":"NOTES.md","status":"added"}' >"$files"
+reset_labels
+fails 'コード削除と文書追加に no-review は付けない' "$label" 9 no-review
+
+printf 'src/a.js\n' >"$files"
+
 reset_labels reviewing
 printf '%s\n' "$(ago '10 minutes ago')" >"$events"
 out=$("$label" sweep)
@@ -432,6 +492,60 @@ printf '%s\n' "$(ago '2 hours ago')" >"$events"
 out=$("$label" sweep --stale 10800)
 has reviewing || ng '閾値を延ばした sweep が reviewing を外した'
 ok 'sweep の秒数を変えられる'
+
+reset_labels reviewing
+printf '%s\n' "$(ago '2 hours ago')" >"$events"
+printf '8\n' >"$plain"
+out=$("$label" sweep)
+has reviewing && ng '通常 Issue があると sweep が PR の reviewing を残した'
+printf '%s\n' "$out" | grep -qx 9 || ng "通常 Issue のあと sweep が PR 番号を出していない: $out"
+printf '%s\n' "$out" | grep -qx 8 && ng 'sweep が通常 Issue の番号を出した'
+ok '通常 Issue があっても sweep は後続 PR を見る'
+
+reset_labels reviewing
+: >"$events"
+printf '%s\n' "$(ago '2 hours ago')" >"$updated"
+out=$("$label" sweep)
+has reviewing && ng 'labeled が無い古い reviewing が sweep で残っている'
+printf '%s\n' "$out" | grep -qx 9 || ng "labeled が無い sweep が PR 番号を出していない: $out"
+ok 'labeled が無くても updated_at が古ければ sweep が外す'
+
+reset_labels reviewing
+: >"$events"
+printf '%s\n' "$(ago '10 minutes ago')" >"$updated"
+out=$("$label" sweep)
+has reviewing || ng 'labeled が無く updated_at が新しい reviewing を sweep が外した'
+[ -z "$out" ] || ng "labeled が無く新しい reviewing の sweep が番号を出した: $out"
+ok 'labeled が無くても updated_at が新しければ sweep で残る'
+
+reset_labels reviewing
+: >"$events"
+: >"$updated"
+out=$("$label" sweep)
+has reviewing && ng '時刻が取れない reviewing が sweep で残っている'
+ok 'labeled も updated_at も無ければ stale として外す'
+
+reset_labels reviewing
+: >"$events"
+printf '%s\n' "$(ago '2 hours ago')" >"$updated"
+out=$("$label" 9 reviewing)
+same 'labeled が無くても古ければ取り直せる' "$(field "$out" state)" reviewing
+
+reset_labels reviewing
+printf '%s\n' "$(ago '2 hours ago')" >"$events"
+out=$("$label" 9 reviewing)
+same '古い reviewing の取り直しは成功する' "$(field "$out" state)" reviewing
+fails_code '取り直した reviewing の直後は二重起動を止める' 3 "$label" 9 reviewing
+
+reset_labels
+out=$("$label" 9 reviewing)
+same 'review 無しの開始' "$(field "$out" state)" reviewing
+fails_code 'review 無しでも reviewing 中は二重起動を止める' 3 "$label" 9 reviewing
+
+reset_labels reviewing
+printf '%s\n' "$(ago '2 hours ago')" >"$events"
+fails_code 'stale reviewing の削除に失敗したら止まる' 3 env FAKE_DELETE_FAIL=reviewing "$label" 9 reviewing
+has reviewing || ng '削除に失敗したのに reviewing が消えた'
 
 : >"$catalog"
 out=$("$ensure")
@@ -457,6 +571,66 @@ out=$("$ensure" --dry-run --repo example/app)
 printf '%s\n' "$out" | grep -q 'dry-run create review' || ng 'dry-run の印が無い'
 [ ! -s "$catalog" ] || ng 'dry-run がラベルを作った'
 ok 'dry-run と --repo を受け付ける'
+
+printf 'Review\tffffff\told\n' >"$catalog"
+out=$("$ensure")
+printf '%s\n' "$out" | grep -q '^exists review$' || ng "大小文字違いの既存ラベルを見逃した: $out"
+grep -q $'^Review\tffffff\told$' "$catalog" || ng '大小文字違いの既存ラベルを作り直した'
+grep -q $'^review\t' "$catalog" && ng '大小文字違いで review を新規作成した'
+ok '既存ラベルの判定は大小文字を区別しない'
+
+: >"$catalog"
+for i in $(seq 1 1000); do printf 'other-%s\tededed\t\n' "$i" >>"$catalog"; done
+printf 'review\tffffff\told\n' >>"$catalog"
+out=$("$ensure")
+printf '%s\n' "$out" | grep -q '^exists review$' || ng "1000件超の一覧で review を見逃した: $out"
+grep -q $'^review\tffffff\told$' "$catalog" || ng '1000件超の一覧で既存の色を壊した'
+ok 'ラベル一覧は1000件を超えても取りこぼさない'
+
+: >"$catalog"
+out=$("$ensure" --review please --reviewing busy --needs-fix blocked --reviewed ok --no-review skip --deep-review heavy --review-full full)
+same '指定名のラベル作成件数' "$(printf '%s\n' "$out" | grep -c '^created ')" 7
+grep -q $'^please\t1D76DB\t' "$catalog" || ng '指定した review 名を作っていない'
+grep -q $'^busy\tFBCA04\t' "$catalog" || ng '指定した reviewing 名を作っていない'
+grep -q $'^review\t' "$catalog" && ng '指定があるのに既定の review を作った'
+ok 'ensure-labels はカスタムラベル名を受け付ける'
+
+reset_labels Reviewing
+printf '%s\n' "$(ago '10 minutes ago')" >"$events"
+printf '%s\n' "$(ago '2 hours ago')" >"$updated"
+fails_code '別ケースの新しい Reviewing は二重起動を止める' 3 "$label" 9 reviewing
+has Reviewing || ng '二重起動で Reviewing が消えた'
+
+reset_labels Reviewing
+printf '%s\n' "$(ago '2 hours ago')" >"$events"
+out=$("$label" sweep)
+has_ci reviewing && ng '古い Reviewing が sweep で残っている'
+printf '%s\n' "$out" | grep -qx 9 || ng "別ケースの sweep が PR 番号を出していない: $out"
+ok '古い Reviewing を sweep が外す'
+
+reset_labels Reviewing Needs-Fix
+out=$("$label" 9 --commit aaa111 --findings 1 --checks pass --unverified 0)
+same '別ケースでも指摘があれば needs-fix' "$(field "$out" state)" needs-fix
+has_ci needs-fix || ng '別ケースのあと needs-fix が付いていない'
+has_ci reviewing && ng '別ケースのあと Reviewing が残っている'
+has Reviewing && ng 'Reviewing が残っている'
+has_ci reviewed && ng '別ケースのあと reviewed が付いた'
+ok '別ケースの状態ラベルを付け替える'
+
+reset_labels Reviewing Needs-Fix
+out=$("$label" 9 --commit aaa111 --findings 0 --checks pass --unverified 0)
+same '別ケースで直す指摘が無ければ reviewed' "$(field "$out" state)" reviewed
+has_ci reviewed || ng '別ケースのあと reviewed が付いていない'
+has_ci reviewing && ng 'reviewed のあと Reviewing が残っている'
+has_ci needs-fix && ng 'reviewed のあと Needs-Fix が残っている'
+ok '別ケースでも reviewed に付け替える'
+
+reset_labels Review
+out=$("$label" 9 reviewing)
+same '別ケースの Review があっても開始できる' "$(field "$out" state)" reviewing
+has_ci review && ng '開始後に Review が残っている'
+has reviewing || ng '別ケースの Review のあと reviewing が付いていない'
+ok '別ケースの依頼ラベルを外して開始する'
 
 fails 'ensure-labels の知らない引数' "$ensure" --nope
 fails 'sweep 以外の知らない操作' "$label" 9 done

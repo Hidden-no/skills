@@ -38,23 +38,79 @@ gh_args=()
 [ -z "$repo" ] || gh_args+=(--repo "$repo")
 
 list_json() {
-  gh label list "${gh_args[@]}" --json name,color,description --limit 1000
+  local path='repos/{owner}/{repo}/labels?per_page=100'
+  [ -z "$repo" ] || path="repos/${repo}/labels?per_page=100"
+  gh api --paginate "$path"
 }
+
+parse_rows='
+  const parseRows=(raw)=>{
+    const text=String(raw||"").trim();
+    if (!text) return [];
+    try {
+      const parsed=JSON.parse(text);
+      return Array.isArray(parsed)?parsed.flat():[];
+    } catch {}
+    const rows=[];
+    let i=0;
+    while (i<text.length) {
+      while (i<text.length && /\s/.test(text[i])) i++;
+      if (i>=text.length) break;
+      let depth=0, start=i, inStr=false, esc=false;
+      for (; i<text.length; i++) {
+        const c=text[i];
+        if (inStr) {
+          if (esc) esc=false;
+          else if (c==="\\") esc=true;
+          else if (c==="\"") inStr=false;
+          continue;
+        }
+        if (c==="\"") inStr=true;
+        else if (c==="[") depth++;
+        else if (c==="]") {
+          depth--;
+          if (depth===0) {
+            rows.push(...JSON.parse(text.slice(start, i+1)));
+            i++;
+            break;
+          }
+        }
+      }
+    }
+    return rows;
+  };
+'
 
 has_name() {
   local name=$1 json=$2
-  node -e 'const rows=JSON.parse(require("fs").readFileSync(0,"utf8")); const n=process.argv[1]; process.exit(rows.some((r)=>r.name===n)?0:1)' "$name" <<<"$json"
+  node -e "$parse_rows"'
+    const rows=parseRows(require("fs").readFileSync(0,"utf8"));
+    const n=process.argv[1].toLowerCase();
+    process.exit(rows.some((r)=>String(r.name||"").toLowerCase()===n)?0:1);
+  ' "$name" <<<"$json"
+}
+
+found_name() {
+  local name=$1 json=$2
+  node -e "$parse_rows"'
+    const rows=parseRows(require("fs").readFileSync(0,"utf8"));
+    const n=process.argv[1].toLowerCase();
+    const hit=rows.find((r)=>String(r.name||"").toLowerCase()===n);
+    process.stdout.write(hit && hit.name ? hit.name : "");
+  ' "$name" <<<"$json"
 }
 
 ensure_one() {
-  local name=$1 color=$2 description=$3 json=$4
+  local name=$1 color=$2 description=$3 json=$4 existing
   if has_name "$name" "$json"; then
+    existing=$(found_name "$name" "$json")
+    [ -n "$existing" ] || existing=$name
     if [ "$force" -eq 1 ]; then
       if [ "$dry" -eq 1 ]; then
-        printf 'dry-run update %s\n' "$name"
+        printf 'dry-run update %s\n' "$existing"
       else
-        gh label create "$name" "${gh_args[@]}" --color "$color" --description "$description" --force >/dev/null
-        printf 'updated %s\n' "$name"
+        gh label create "$existing" "${gh_args[@]}" --color "$color" --description "$description" --force >/dev/null
+        printf 'updated %s\n' "$existing"
       fi
     else
       printf 'exists %s\n' "$name"

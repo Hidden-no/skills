@@ -20,19 +20,19 @@ npx skills add Hidden-no/skills --skill pr-review
 <このスキルのフォルダ>/ensure-labels.sh
 ```
 
-`--repo owner/name` で対象を指定できる。`--dry-run` は作らずに予定だけ出す。既にあるラベルの色と説明は残し、`--force` のときだけ既定に戻す。
+`--repo owner/name` で対象を指定できる。`--dry-run` は作らずに予定だけ出す。既にあるラベルの色と説明は残し、`--force` のときだけ既定に戻す。ラベル名の判定は大小文字を区別しない。一覧は API のページ送りで取る。`AGENTS.md` でラベル名を変えたときは、`label.sh` と同じ `--review` などの指定を `ensure-labels.sh` にも渡す。
 
-スキルの本体は [`skills/pr-review/SKILL.md`](skills/pr-review/SKILL.md)。分かれ目、変更行数、ファイル数、段階の初期判定は、同じフォルダの [`measure.sh`](skills/pr-review/measure.sh) がする。状態ラベルの付け替え、レビュー開始のロック、古い `reviewing` の掃除は [`label.sh`](skills/pr-review/label.sh) がする。ラベルの作成は [`ensure-labels.sh`](skills/pr-review/ensure-labels.sh) がする。測るのに要るのは `git`、COMMENT の投稿とラベルの更新には `gh` が要る。
+スキルの本体は [`skills/pr-review/SKILL.md`](skills/pr-review/SKILL.md)。分かれ目、変更行数、ファイル数、段階の初期判定は、同じフォルダの [`measure.sh`](skills/pr-review/measure.sh) がする。状態ラベルの付け替え、レビュー開始のロック、古い `reviewing` の掃除は [`label.sh`](skills/pr-review/label.sh) がする。ラベル名の照合は大小文字を区別しない。外すときは PR に付いている表記を使う。ラベルの作成は [`ensure-labels.sh`](skills/pr-review/ensure-labels.sh) がする。測るのに要るのは `git`、COMMENT の投稿とラベルの更新には `gh` が要る。
 
 閾値、重要領域のパス、チェックのコマンド、ラベルの名前は、導入先の `AGENTS.md` か呼び出し元で指定できる。指定が無ければ、変更行 80、ファイル 5、変更行 400、依頼ラベル `review`、作業中 `reviewing`、状態ラベル `needs-fix` と `reviewed` と `no-review` を使う。
 
 ## 何をするか
 
 - 導入先に、`review`、`reviewing`、`needs-fix`、`reviewed`、`no-review`、`deep-review`、`review-full` を揃える
-- レビュー開始時に `reviewing` を付ける。`review` があるときは、その削除に成功した回だけが始める。1時間未満の `reviewing` があるか、別の回が先に取っていたら exit 3 で止まる。`review` が無い起動でも始められる
-- `sweep` は、オープンな PR で1時間を過ぎた `reviewing` を外し、その番号を出す
+- レビュー開始時に `reviewing` を付ける。`review` があるときは、その削除に成功した回だけが始める。古い `reviewing` も、その削除に成功した回だけが取り直す。1時間未満の `reviewing` があるか、別の回が先に取っていたら exit 3 で止まる。`review` が無い起動でも始められる。GitHub のラベル追加は比較交換ではないので、`review` が無い同時起動は、両方が `reviewing` の不在を見てから付けると両方通ることがある
+- `sweep` は、オープンな PR で1時間を過ぎた `reviewing` を外し、その番号を出す。通常の Issue は見ない。`reviewing` を付けた時刻が取れないときは、PR の `updated_at` を使い、それも無ければ stale として外す
 - ベースとの分かれ目の SHA と、対象外（生成物、lock、`*.md`、画像など）を除いた変更行数 `L` とファイル数 `F` を測る
-- 文書と画像だけなら `no-review` を付けて終わる
+- 文書と画像だけなら `no-review` を付けて終わる。コードから文書へのリネームや、コードの削除は文書だけに数えない
 - `L = 0` なら S0。小さければ S1。中規模か重要領域なら S2。大規模、`deep-review`、重要領域の大きい変更なら S3
 - `review-full` がある再レビューは、分かれ目から全体を見る。開始時に `review-full` は外れる
 - S2 では `blast-radius`、S3 では `blast-radius` と `interrogate` を使う。導入先のビルド、lint、テストと、検証スキルがあればそれも使う
