@@ -1,6 +1,6 @@
 # PR をレビューする
 
-PR の差分を、規模に合わせて確かめ、見たコミットに固定した COMMENT を1件残し、`needs-fix` か `reviewed` のラベルを付けさせる。approve と merge とコードの変更はしない。手順とスクリプトは `pr-review` スキルに置き、プロジェクトには `AGENTS.md` の1行だけを置く。
+PR の差分を、規模に合わせて確かめ、見たコミットに固定した COMMENT を1件残し、状態ラベルを付け替えさせる。approve と merge とコードの変更はしない。手順とスクリプトは `pr-review` スキルに置き、プロジェクトには `AGENTS.md` の1行だけを置く。
 
 ## 導入
 
@@ -14,19 +14,33 @@ npx skills add Hidden-no/skills --skill pr-review
 
 [`pr-review.md`](pr-review.md) の1行を、利用側の `AGENTS.md` に貼る。
 
-スキルの本体は [`skills/pr-review/SKILL.md`](skills/pr-review/SKILL.md)。分かれ目、変更行数、ファイル数、段階の初期判定は、同じフォルダの [`measure.sh`](skills/pr-review/measure.sh) がする。状態ラベルの付け替えは [`label.sh`](skills/pr-review/label.sh) がする。測るのに要るのは `git`、COMMENT の投稿とラベルの更新には `gh` が要る。
+導入先のリポジトリで、ラベルを揃える。
 
-閾値、重要領域のパス、チェックのコマンド、ラベルの名前は、導入先の `AGENTS.md` か呼び出し元で指定できる。指定が無ければ、変更行 80、ファイル 5、変更行 400、状態ラベル `needs-fix` と `reviewed`、依頼ラベル `review` を使う。
+```sh
+<このスキルのフォルダ>/ensure-labels.sh
+```
+
+`--repo owner/name` で対象を指定できる。`--dry-run` は作らずに予定だけ出す。既にあるラベルの色と説明は残し、`--force` のときだけ既定に戻す。
+
+スキルの本体は [`skills/pr-review/SKILL.md`](skills/pr-review/SKILL.md)。分かれ目、変更行数、ファイル数、段階の初期判定は、同じフォルダの [`measure.sh`](skills/pr-review/measure.sh) がする。状態ラベルの付け替え、レビュー開始のロック、古い `reviewing` の掃除は [`label.sh`](skills/pr-review/label.sh) がする。ラベルの作成は [`ensure-labels.sh`](skills/pr-review/ensure-labels.sh) がする。測るのに要るのは `git`、COMMENT の投稿とラベルの更新には `gh` が要る。
+
+閾値、重要領域のパス、チェックのコマンド、ラベルの名前は、導入先の `AGENTS.md` か呼び出し元で指定できる。指定が無ければ、変更行 80、ファイル 5、変更行 400、依頼ラベル `review`、作業中 `reviewing`、状態ラベル `needs-fix` と `reviewed` と `no-review` を使う。
 
 ## 何をするか
 
+- 導入先に、`review`、`reviewing`、`needs-fix`、`reviewed`、`no-review`、`deep-review`、`review-full` を揃える
+- レビュー開始時に `reviewing` を付ける。`review` があるときは、その削除に成功した回だけが始める。1時間未満の `reviewing` があるか、別の回が先に取っていたら exit 3 で止まる。`review` が無い起動でも始められる
+- `sweep` は、オープンな PR で1時間を過ぎた `reviewing` を外し、その番号を出す
 - ベースとの分かれ目の SHA と、対象外（生成物、lock、`*.md`、画像など）を除いた変更行数 `L` とファイル数 `F` を測る
-- `L = 0` なら S0。小さければ S1。中規模か重要領域なら S2。大規模、deep-review、重要領域の大きい変更なら S3
+- 文書と画像だけなら `no-review` を付けて終わる
+- `L = 0` なら S0。小さければ S1。中規模か重要領域なら S2。大規模、`deep-review`、重要領域の大きい変更なら S3
+- `review-full` がある再レビューは、分かれ目から全体を見る。開始時に `review-full` は外れる
 - S2 では `blast-radius`、S3 では `blast-radius` と `interrogate` を使う。導入先のビルド、lint、テストと、検証スキルがあればそれも使う
 - 指摘は、この PR が入ることで起きる不具合と決まり違反だけにする
 - 2回目以降は前回レビューしたコミットからの差分だけを見る
 - 見たコミットに固定した COMMENT を1件投稿する
 - 新しい指摘、未解消の前回指摘、チェック失敗、確かめられなかったことがあるときは `needs-fix`、直す指摘が無いときは `reviewed` を付ける。依頼ラベル `review` と反対側の状態ラベルは外す
+- レビュー中に `review` が付け直されていたら、判定ラベルではなく `review` を残す
 - レビュー中に head が進んだときは、状態ラベルを付けず、古い状態ラベルがあれば外す
 
 ## なぜか
@@ -37,4 +51,4 @@ npx skills add Hidden-no/skills --skill pr-review
 
 ## 確認
 
-このディレクトリで `./check.sh`。`measure.sh` と `label.sh` を、使い捨てのリポジトリで動かす。引数にスキルのフォルダを渡すと、入れたあとのスキルを見る。
+このディレクトリで `./check.sh`。`measure.sh`、`label.sh`、`ensure-labels.sh` を、使い捨てのリポジトリで動かす。引数にスキルのフォルダを渡すと、入れたあとのスキルを見る。
