@@ -142,12 +142,24 @@ contains_base() {
   git merge-base --is-ancestor "origin/$base" "origin/$head"
 }
 
+ahead_of_origin() {
+  local head=$1
+  git rev-parse --verify --quiet "refs/heads/$head" >/dev/null || return 1
+  git rev-parse --verify --quiet "origin/$head^{commit}" >/dev/null || return 1
+  [ "$(git rev-parse "$head")" != "$(git rev-parse "origin/$head")" ] || return 1
+  git merge-base --is-ancestor "origin/$head" "$head"
+}
+
 checkout_head() {
   local head=$1
   git rev-parse --verify --quiet "origin/$head^{commit}" >/dev/null || {
     printf 'origin/%s が無い\n' "$head" >&2
     return 2
   }
+  if ahead_of_origin "$head"; then
+    printf '%s に origin/%s へ未 push のコミットがある\n' "$head" "$head" >&2
+    return 1
+  fi
   if git rev-parse --verify --quiet "refs/heads/$head" >/dev/null; then
     git checkout -q "$head"
     if ! git merge --ff-only "origin/$head" >/dev/null; then
@@ -197,6 +209,11 @@ while [ $i -lt ${#nums[@]} ]; do
   if [ "$dry" -eq 1 ]; then
     i=$((i + 1))
     continue
+  fi
+
+  if [ "$merge" -eq 1 ] && ahead_of_origin "$head"; then
+    printf '%s に origin/%s へ未 push のコミットがある\n' "$head" "$head" >&2
+    exit 1
   fi
 
   if [ "$retarget" -eq 1 ]; then

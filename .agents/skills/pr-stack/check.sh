@@ -542,4 +542,32 @@ git -C "$work/rs" fetch -q origin
 same 'dry-run は上の枝を動かさない' "$(git -C "$work/rs" rev-parse origin/feat-b)" "$before"
 same 'dry-run は向き先を変えない' "$(rs_pr_base 12)" feat-a
 
+rs_setup
+rs_state '{"defaultBranch":"main","currentBranch":"feat-b","api":"ok","prs":{"11":{"number":11,"base":"main","head":"feat-a","state":"open"},"12":{"number":12,"base":"feat-a","head":"feat-b","state":"open"}},"stacks":[{"number":7,"base":"main","pull_requests":[11,12]}]}'
+rs_fix_lower
+git -C "$work/rs" checkout -q feat-b
+printf 'local only unpushed\n' >"$work/rs/local-only.txt"
+git -C "$work/rs" add local-only.txt
+git -C "$work/rs" commit -qm 'local only unpushed'
+remote_before=$(git -C "$work/rs" rev-parse origin/feat-b)
+local_tip=$(git -C "$work/rs" rev-parse feat-b)
+set +e
+err=$(cd "$work/rs" && "$restack" 12 2>&1)
+code=$?
+set -e
+same '未 push のローカルコミットは非 0' "$code" 1
+printf '%s\n' "$err" | grep -q 'feat-b' || ng "未 push の理由に枝が無い: $err"
+printf '%s\n' "$err" | grep -Eq '未 push|未公開' || ng "未 push の理由が無い: $err"
+ok '未 push の理由を出す'
+git -C "$work/rs" fetch -q origin
+same '未 push では origin/feat-b を動かさない' "$(git -C "$work/rs" rev-parse origin/feat-b)" "$remote_before"
+if git -C "$work/rs" cat-file -e origin/feat-b:local-only.txt 2>/dev/null; then
+  ng '未 push のコミットが origin/feat-b に載った'
+fi
+ok '未 push のコミットはリモートに載らない'
+same '未 push 拒否後もローカル先端は残る' "$(git -C "$work/rs" rev-parse feat-b)" "$local_tip"
+same '未 push 拒否後は元の枝' "$(git -C "$work/rs" rev-parse --abbrev-ref HEAD)" feat-b
+[ -z "$(git -C "$work/rs" status --porcelain)" ] || ng '未 push 拒否後に作業ツリーが汚れた'
+ok '未 push 拒否後も作業ツリーはきれい'
+
 ok 'check.sh を完了'
