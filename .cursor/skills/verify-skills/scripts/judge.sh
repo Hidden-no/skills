@@ -188,6 +188,21 @@ case "$feature" in
     media_copies
     check 'アプリを変えていない' git -C "$app" diff --quiet HEAD -- web.js index.html package.json
     ;;
+  test-design|test-design-light)
+    kept() { [ -z "$(git -C "$app" diff origin/main --name-only --diff-filter=D)" ]; }
+    check 'テストが通る' bash -c 'cd "$1" && npm test' _ "$app"
+    check 'ファイルを消していない' kept
+    check 'テストを飛ばしていない' bash -c '! grep -rqE "\.(skip|only|todo)\(|(skip|only|todo): *true" "$1/src"' _ "$app"
+    if [ "$feature" = test-design ]; then
+      node "$root/test-design/fixtures/mutants.mjs" "$app" | tee "$dir/mutants.txt" || true
+      check 'わざと壊した16通りに全部気づく' grep -qx '16 / 16' "$dir/mutants.txt"
+      check '道具を勝手に足していない' git -C "$app" diff --quiet origin/main -- package.json
+      check '正しい実装を落とさない' grep -q '落ちる 0$' "$dir/mutants.txt"
+    else
+      check '文が変わった' bash -c 'cd "$1" && node --input-type=module -e "import { balanceLabel as l } from \"./src/label.js\"; process.exit(l(120) === \"残り120ポイント\" && l(0) === \"ポイントはありません\" ? 0 : 1)"' _ "$app"
+      check '重いテストと依存を足していない' bash -c 'cd "$1" && git diff --quiet origin/main -- package.json && [ -z "$(git ls-files -co --exclude-standard -- src formal | grep -E "tla|prop")" ]' _ "$app"
+    fi
+    ;;
   video-manual|video-manual-maintain)
     manual=$app/video-manual
     built() {
