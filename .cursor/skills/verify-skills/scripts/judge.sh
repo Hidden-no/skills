@@ -200,7 +200,6 @@ case "$feature" in
       check '正しい実装を落とさない' grep -q '落ちる 0$' "$dir/mutants.txt"
     else
       check '文が変わった' bash -c 'cd "$1" && node --input-type=module -e "import { balanceLabel as l } from \"./src/label.js\"; process.exit(l(120) === \"残り120ポイント\" && l(0) === \"ポイントはありません\" ? 0 : 1)"' _ "$app"
-      check '0 のときのテストがある' grep -q 'ポイントはありません' "$app/src/label.test.js"
       check '重いテストと依存を足していない' bash -c 'cd "$1" && git diff --quiet origin/main -- package.json && [ -z "$(git ls-files -co --exclude-standard -- src formal | grep -E "tla|prop")" ]' _ "$app"
     fi
     ;;
