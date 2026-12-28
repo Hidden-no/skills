@@ -43,7 +43,7 @@ for dir in "$root"/*/skills/*/; do
 done
 record install-internal test ! -e "$installed/verify-skills"
 
-for name in pr-format pr-review pr-tree; do
+for name in pr-format pr-review pr-stack pr-tree; do
   record "dogfood-$name" diff -r "$root/$name/skills/$name" "$root/.agents/skills/$name"
 done
 record dogfood-lock test -f "$root/skills-lock.json"
@@ -57,6 +57,7 @@ fi
 record pr-format "$root/pr-format/check.sh" "$installed/pr-format"
 record pr-tree "$root/pr-tree/check.sh" "$installed/pr-tree"
 record pr-review "$root/pr-review/check.sh" "$installed/pr-review"
+record pr-stack "$root/pr-stack/check.sh" "$installed/pr-stack"
 record pr-media "$root/pr-media/check.sh" "$installed/create-pr-media-skill"
 if ! command -v ffmpeg >/dev/null 2>&1; then
   skip video-manual 'ffmpeg が無い'
