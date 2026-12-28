@@ -1,6 +1,6 @@
 ---
 name: verify-skills
-description: このリポジトリのスキル（no-comments、pr-format、pr-tree、pr-review、pr-stack、pr-media、test-design、video-manual）を、使い捨てのプロジェクトに `npx skills add` で入れ、スクリプトと、エージェントがスキルを実行した結果の両方を確かめる。スキル、スクリプト、README を変えたあとに使う。
+description: このリポジトリのスキル（no-comments、pr-format、pr-tree、pr-review、pr-merge、pr-stack、pr-media、test-design、video-manual）を、使い捨てのプロジェクトに `npx skills add` で入れ、スクリプトと、エージェントがスキルを実行した結果の両方を確かめる。スキル、スクリプト、README を変えたあとに使う。
 metadata:
   internal: true
 ---
