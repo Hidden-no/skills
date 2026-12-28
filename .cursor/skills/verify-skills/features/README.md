@@ -27,4 +27,5 @@
 - [pr-review](pr-review.md): PR を規模に合わせて確かめ、見たコミットに固定した COMMENT を残し、状態ラベルを付けさせる。
 - [pr-stack](pr-stack.md): 大きな変更を分けて積み、向き先、並び、行数、登録、積み直しをスクリプトで決める。
 - [pr-media](pr-media.md): PR に画面を載せるスキルを作り、手入れする。
+- [test-design](test-design.md): 変えた動きに合うテストを、頼まれなくても選んで足し、足りているかを確かめさせる。
 - [video-manual](video-manual.md): 操作マニュアルの動画とページを作り、手入れする。

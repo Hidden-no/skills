@@ -59,6 +59,11 @@ record pr-tree "$root/pr-tree/check.sh" "$installed/pr-tree"
 record pr-review "$root/pr-review/check.sh" "$installed/pr-review"
 record pr-stack "$root/pr-stack/check.sh" "$installed/pr-stack"
 record pr-media "$root/pr-media/check.sh" "$installed/create-pr-media-skill"
+if "${JAVA:-java}" -version >/dev/null 2>&1; then
+  record test-design "$root/test-design/check.sh" "$installed/test-design"
+else
+  skip test-design 'java が無い'
+fi
 if ! command -v ffmpeg >/dev/null 2>&1; then
   skip video-manual 'ffmpeg が無い'
 elif ! NODE_PATH="${NODE_PATH:-}:$(npm root -g)" node -e 'require.resolve("playwright")' 2>/dev/null; then

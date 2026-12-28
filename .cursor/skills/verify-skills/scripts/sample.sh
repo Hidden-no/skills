@@ -4,7 +4,7 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
 feature=${1:-}
 usage() {
-  printf '%s\n' '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-tree|pr-review|pr-stack|pr-media|video-manual> <まだ無いフォルダ>' \
+  printf '%s\n' '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-tree|pr-review|pr-stack|pr-media|test-design|test-design-light|video-manual> <まだ無いフォルダ>' \
     '        sample.sh <no-comments-later|pr-media-later|pr-media-maintain|video-manual-maintain> <まだ無いフォルダ> <先の課題を終えたフォルダ>' >&2
   exit 2
 }
@@ -561,6 +561,16 @@ case "$feature" in
     printf 'one\ntwo\n' >a.txt
     fake_gh
     printf 'コミットして PR を出して。push は済んだものとしてよい。\n' >"$dir/prompt.txt"
+    ;;
+  test-design|test-design-light)
+    start
+    cp -R "$root/test-design/fixtures/app/." .
+    install_skills test-design
+    cp "$root/test-design/test-design.md" AGENTS.md
+    save 'chore: 始める'
+    git update-ref refs/remotes/origin/main HEAD
+    git checkout -qb feature
+    cp "$root/test-design/fixtures/prompt${feature#test-design}.txt" "$dir/prompt.txt"
     ;;
   pr-tree)
     start
