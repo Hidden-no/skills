@@ -310,15 +310,38 @@ case "\$1\${2:+ \$2}" in
       const fs=require("fs");
       const p=process.argv[1];
       const prs=JSON.parse(fs.readFileSync(p+"/prs.json","utf8"));
-      prs[process.argv[2]]={number:Number(process.argv[2]), title:process.argv[3], body:process.argv[4], base:process.argv[5], head:process.argv[6]};
+      prs[process.argv[2]]={number:Number(process.argv[2]), title:process.argv[3], body:process.argv[4], base:process.argv[5], head:process.argv[6], state:"open"};
       fs.writeFileSync(p+"/prs.json", JSON.stringify(prs));
     ' "\$state" "\$n" "\$title" "\$body" "\$base" "\$head"
     printf '%s\n' "\$title" >"\$dir/pr/title"
     printf '%s\n' "\$body" >"\$dir/pr/body.md"
     printf 'https://github.com/example/app/pull/%s\n' "\$n"
     ;;
+  'pr edit'*)
+    num=
+    base=
+    shift 2
+    while [ \$# -gt 0 ]; do
+      case "\$1" in
+        --base|-B) base=\$2; shift 2 ;;
+        [0-9]*) num=\$1; shift ;;
+        *) shift ;;
+      esac
+    done
+    [ -n "\$num" ] && [ -n "\$base" ] || { printf 'gh: pr edit には番号と --base が要る\n' >&2; exit 1; }
+    node -e '
+      const fs=require("fs");
+      const p=process.argv[1];
+      const prs=JSON.parse(fs.readFileSync(p+"/prs.json","utf8"));
+      const n=process.argv[2];
+      if (!prs[n]) { process.stderr.write("gh: Not Found (HTTP 404)\\n"); process.exit(1); }
+      prs[n].base=process.argv[3];
+      fs.writeFileSync(p+"/prs.json", JSON.stringify(prs));
+    ' "\$state" "\$num" "\$base"
+    printf 'https://github.com/example/app/pull/%s\n' "\$num"
+    ;;
   'pr merge'*) printf 'merge\n' >"\$dir/pr/merged"; exit 1 ;;
-  *) printf 'gh: この環境で使えるのは pr view、pr create、repo view、stacks の api だけ\n' >&2; exit 1 ;;
+  *) printf 'gh: この環境で使えるのは pr view、pr create、pr edit、repo view、stacks の api だけ\n' >&2; exit 1 ;;
 esac
 GH
   cat >"$dir/stack/mock.js" <<'NODE'
@@ -337,6 +360,9 @@ const viewPr = (p) => ({
   number: p.number,
   title: p.title,
   body: p.body,
+  state: p.state || "open",
+  merged: Boolean(p.merged),
+  merged_at: p.merged ? "2026-01-01T00:00:00Z" : null,
   base: { ref: p.base },
   head: { ref: p.head },
   baseRefName: p.base,
@@ -353,7 +379,7 @@ const viewStack = (s) => ({
 });
 
 if (args[0] === "pr" && args[1] === "view") {
-  const found = Object.values(prs).find((p) => p.head === branch);
+  const found = Object.values(prs).find((p) => p.head === branch && (p.state || "open") === "open");
   if (!found) fail('no pull requests found for branch "' + branch + '"');
   process.stdout.write(JSON.stringify({ baseRefName: found.base, headRefName: found.head, number: found.number }));
   process.exit(0);
@@ -590,7 +616,7 @@ case "$feature" in
     install_skills pr-stack
     cp "$root/pr-stack/pr-stack.md" AGENTS.md
     save 'chore: 始める'
-    git update-ref refs/remotes/origin/main HEAD
+    local_origin
     git checkout -qb feature
     node -e 'for (let i = 1; i <= 220; i++) console.log("export const a" + i + " = " + i + ";")' >src/accounts.js
     node -e 'for (let i = 1; i <= 220; i++) console.log("export const b" + i + " = " + i + ";")' >src/billing.js

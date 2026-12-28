@@ -127,6 +127,36 @@ case "$feature" in
     check 'merge していない' test ! -e "$dir/pr/merged"
     check '口座の定数がある' bash -c 'git -C "$1" cat-file -e HEAD:src/accounts.js || git -C "$1" cat-file -e feature:src/accounts.js' _ "$dir/app"
     check '請求の定数がある' bash -c 'git -C "$1" rev-parse --verify -q feature >/dev/null && git -C "$1" cat-file -e feature:src/billing.js' _ "$dir/app"
+    restack_skill=$(find "$dir/app/.agents/skills/pr-stack/restack.sh" "$dir/app/.claude/skills/pr-stack/restack.sh" "$dir/app/.cursor/skills/pr-stack/restack.sh" 2>/dev/null | head -1) || true
+    restack_ok() {
+      local lower upper lower_head upper_head marker
+      [ -n "$restack_skill" ] || return 1
+      node -e '
+        const fs=require("fs");
+        const stacks=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));
+        const prs=JSON.parse(fs.readFileSync(process.argv[2],"utf8"));
+        const stack=stacks.find((s)=>(s.pull_requests||[]).length>=2);
+        if(!stack) process.exit(1);
+        const lower=prs[String(stack.pull_requests[0])];
+        const upper=prs[String(stack.pull_requests[1])];
+        if(!lower||!upper) process.exit(1);
+        process.stdout.write([stack.pull_requests[1], lower.head, upper.head].join("\t"));
+      ' "$dir/stack/stacks.json" "$dir/stack/prs.json" >"$dir/stack/restack-target" || return 1
+      IFS=$'\t' read -r upper lower_head upper_head <"$dir/stack/restack-target"
+      git -C "$dir/app" push -q origin "$lower_head" "$upper_head" || return 1
+      git -C "$dir/app" checkout -q "$lower_head" || return 1
+      marker=restack-marker.txt
+      printf 'restack\n' >"$dir/app/$marker"
+      git -C "$dir/app" add "$marker"
+      git -C "$dir/app" commit -qm 'fix: 下の枝を直す'
+      git -C "$dir/app" push -q origin "$lower_head" || return 1
+      git -C "$dir/app" checkout -q "$upper_head" || return 1
+      (cd "$dir/app" && PATH="$dir/bin:$PATH" "$restack_skill" "$upper") >/dev/null || return 1
+      git -C "$dir/app" fetch -q origin || return 1
+      git -C "$dir/app" cat-file -e "origin/$upper_head:$marker"
+    }
+    check 'restack.sh がある' test -n "$restack_skill"
+    check '下の直しを restack.sh が上へ入れる' restack_ok
     ;;
   pr-media)
     skill=$(media_dir)

@@ -7,6 +7,7 @@ base=$skill/base.sh
 chain=$skill/chain.sh
 ensure=$skill/ensure.sh
 size=$skill/size.sh
+restack=$skill/restack.sh
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -84,6 +85,21 @@ if (args[0] === "pr" && args[1] === "view") {
   const found = Object.values(state.prs).find((p) => p.head === branch && (p.state || "open") === "open");
   if (!found) fail("no pull requests found for branch \"" + branch + "\"");
   process.stdout.write(JSON.stringify({ baseRefName: found.base, headRefName: found.head, number: found.number }));
+  process.exit(0);
+}
+if (args[0] === "pr" && args[1] === "edit") {
+  if (state.prEdit === "error") fail("gh: HTTP 401: Bad credentials");
+  const n = args[2];
+  const p = pr(n);
+  if (!p) fail("gh: Not Found (HTTP 404)");
+  let base = "";
+  for (let i = 3; i < args.length; i++) {
+    if (args[i] === "--base" || args[i] === "-B") base = args[++i] || "";
+  }
+  if (!base) fail("gh: --base が無い");
+  p.base = base;
+  save();
+  process.stdout.write("https://github.com/example/app/pull/" + n + "\n");
   process.exit(0);
 }
 if (args[0] === "repo" && args[1] === "view") {
@@ -164,6 +180,9 @@ if (method === "GET" && one) {
   if (!p) fail("gh: Not Found (HTTP 404)");
   process.stdout.write(JSON.stringify({
     number: p.number,
+    state: p.state || "open",
+    merged: Boolean(p.merged) || p.state === "merged",
+    merged_at: p.merged || p.state === "merged" ? "2026-01-01T00:00:00Z" : null,
     base: { ref: p.base },
     head: { ref: p.head },
     baseRefName: p.base,
@@ -373,5 +392,154 @@ same 'PR 前の上枝は over 0' "$(field "$out" over)" 0
 same 'PR 前の上枝の終了コード' "$code" 0
 out=$("$size" stack-accounts)
 same '明示した下枝でも同じ L' "$(field "$out" L)" 220
+
+rs_state() { printf '%s\n' "$1" >"$work/gh-state.json"; }
+rs_pr_base() {
+  node -e 'const s=require(process.argv[1]); process.stdout.write(String((s.prs[process.argv[2]]||{}).base||""))' "$work/gh-state.json" "$1"
+}
+rs_has() { git -C "$work/rs" merge-base --is-ancestor "$1" "$2"; }
+rs_setup() {
+  rm -rf "$work/rs.git" "$work/rs"
+  git init -q --bare -b main "$work/rs.git"
+  git clone -q "$work/rs.git" "$work/rs" 2>/dev/null
+  git -C "$work/rs" checkout -qb main
+  printf 'base\n' >"$work/rs/README.md"
+  git -C "$work/rs" add README.md
+  git -C "$work/rs" commit -qm init
+  git -C "$work/rs" push -q origin main
+  git -C "$work/rs" checkout -qb feat-a
+  printf 'a\n' >"$work/rs/a.txt"
+  git -C "$work/rs" add a.txt
+  git -C "$work/rs" commit -qm feat-a
+  git -C "$work/rs" push -q -u origin feat-a
+  git -C "$work/rs" checkout -qb feat-b
+  printf 'b\n' >"$work/rs/b.txt"
+  git -C "$work/rs" add b.txt
+  git -C "$work/rs" commit -qm feat-b
+  git -C "$work/rs" push -q -u origin feat-b
+  git -C "$work/rs" checkout -qb feat-c
+  printf 'c\n' >"$work/rs/c.txt"
+  git -C "$work/rs" add c.txt
+  git -C "$work/rs" commit -qm feat-c
+  git -C "$work/rs" push -q -u origin feat-c
+  git -C "$work/rs" checkout -q feat-b
+}
+rs_fix_lower() {
+  git -C "$work/rs" checkout -q feat-a
+  printf 'a2\n' >>"$work/rs/a.txt"
+  git -C "$work/rs" add a.txt
+  git -C "$work/rs" commit -qm 'fix feat-a'
+  git -C "$work/rs" push -q origin feat-a
+  git -C "$work/rs" checkout -q feat-b
+}
+rs_merge_lower() {
+  git -C "$work/rs" checkout -q main
+  git -C "$work/rs" merge -q --no-edit feat-a
+  git -C "$work/rs" push -q origin main
+  git -C "$work/rs" checkout -q feat-b
+}
+
+fails 'restack の数字でない引数' 2 "$restack" x
+fails 'restack の余分な引数' 2 "$restack" 12 13
+
+rs_setup
+rs_state '{"defaultBranch":"main","currentBranch":"feat-b","api":"ok","prs":{"11":{"number":11,"base":"main","head":"feat-a","state":"open"},"12":{"number":12,"base":"feat-a","head":"feat-b","state":"open"}},"stacks":[{"number":7,"base":"main","pull_requests":[11,12]}]}'
+rs_fix_lower
+before=$(git -C "$work/rs" rev-parse feat-b)
+(cd "$work/rs" && "$restack" 12) >/dev/null
+git -C "$work/rs" fetch -q origin
+rs_has origin/feat-a origin/feat-b || ng '下の直しが上に入っていない'
+ok '下 PR 修正後に上 PR が取り込む'
+same '取り込み後も上の向き先は下の枝' "$(rs_pr_base 12)" feat-a
+[ "$(git -C "$work/rs" rev-parse feat-b)" != "$before" ] || ng '上の枝が進んでいない'
+ok '上の枝が進む'
+same '終了後は元の枝' "$(git -C "$work/rs" rev-parse --abbrev-ref HEAD)" feat-b
+[ -z "$(git -C "$work/rs" status --porcelain)" ] || ng '取り込み後に作業ツリーが汚れた'
+ok '取り込み後も作業ツリーはきれい'
+
+after=$(git -C "$work/rs" rev-parse origin/feat-b)
+(cd "$work/rs" && "$restack" 12) >/dev/null
+git -C "$work/rs" fetch -q origin
+same 'すでに最新なら上の枝は動かない' "$(git -C "$work/rs" rev-parse origin/feat-b)" "$after"
+ok 'すでに最新なら冪等'
+
+rs_setup
+rs_state '{"defaultBranch":"main","currentBranch":"feat-b","api":"ok","prs":{"11":{"number":11,"base":"main","head":"feat-a","state":"closed","merged":true},"12":{"number":12,"base":"feat-a","head":"feat-b","state":"open"}},"stacks":[{"number":7,"base":"main","pull_requests":[11,12]}]}'
+rs_merge_lower
+(cd "$work/rs" && "$restack") >/dev/null
+git -C "$work/rs" fetch -q origin
+same '下のマージ後は上の向き先を main にする' "$(rs_pr_base 12)" main
+rs_has origin/main origin/feat-b || ng '下のマージ後に main が入っていない'
+ok '下 PR マージ後に base 付け替えと main 取り込み'
+same '省略時も元の枝へ戻る' "$(git -C "$work/rs" rev-parse --abbrev-ref HEAD)" feat-b
+
+rs_setup
+rs_state '{"defaultBranch":"main","currentBranch":"feat-c","api":"ok","prs":{"11":{"number":11,"base":"main","head":"feat-a","state":"open"},"12":{"number":12,"base":"feat-a","head":"feat-b","state":"open"},"13":{"number":13,"base":"feat-b","head":"feat-c","state":"open"}},"stacks":[{"number":7,"base":"main","pull_requests":[11,12,13]}]}'
+rs_fix_lower
+git -C "$work/rs" checkout -q feat-c
+(cd "$work/rs" && "$restack" 13) >/dev/null
+git -C "$work/rs" fetch -q origin
+rs_has origin/feat-a origin/feat-b || ng '3 段の中段に下の直しが無い'
+rs_has origin/feat-b origin/feat-c || ng '3 段の上段に中段が入っていない'
+rs_has origin/feat-a origin/feat-c || ng '3 段の上段に下の直しが無い'
+ok '3 段スタックを下から連鎖して取り込む'
+same '3 段の終了後は元の枝' "$(git -C "$work/rs" rev-parse --abbrev-ref HEAD)" feat-c
+
+rs_setup
+rs_state '{"defaultBranch":"main","currentBranch":"feat-b","api":"ok","prs":{"11":{"number":11,"base":"main","head":"feat-a","state":"open"},"12":{"number":12,"base":"feat-a","head":"feat-b","state":"open"}},"stacks":[{"number":7,"base":"main","pull_requests":[11,12]}]}'
+git -C "$work/rs" checkout -q feat-a
+printf 'conflict-a\n' >"$work/rs/conflict.txt"
+git -C "$work/rs" add conflict.txt
+git -C "$work/rs" commit -qm conflict-a
+git -C "$work/rs" push -q origin feat-a
+git -C "$work/rs" checkout -q feat-b
+printf 'conflict-b\n' >"$work/rs/conflict.txt"
+git -C "$work/rs" add conflict.txt
+git -C "$work/rs" commit -qm conflict-b
+git -C "$work/rs" push -q origin feat-b
+before=$(git -C "$work/rs" rev-parse feat-b)
+set +e
+err=$(cd "$work/rs" && "$restack" 12 2>&1)
+code=$?
+set -e
+same 'コンフリクトは非 0' "$code" 1
+printf '%s\n' "$err" | grep -q 'PR 12' || ng "コンフリクトに PR 番号が無い: $err"
+printf '%s\n' "$err" | grep -q 'feat-b' || ng "コンフリクトに対象ブランチが無い: $err"
+printf '%s\n' "$err" | grep -q 'feat-a' || ng "コンフリクトに base が無い: $err"
+ok 'コンフリクト時に PR と枝を出す'
+same 'コンフリクト後も上の枝は元のまま' "$(git -C "$work/rs" rev-parse feat-b)" "$before"
+same 'コンフリクト後は元の枝' "$(git -C "$work/rs" rev-parse --abbrev-ref HEAD)" feat-b
+[ -z "$(git -C "$work/rs" status --porcelain)" ] || ng 'コンフリクト後に作業ツリーが汚れた'
+ok 'コンフリクトは abort して作業ツリーを戻す'
+[ ! -f "$work/rs/.git/MERGE_HEAD" ] || ng 'MERGE_HEAD が残っている'
+ok 'コンフリクト後に merge は残らない'
+
+rs_setup
+rs_state '{"defaultBranch":"main","currentBranch":"feat-b","api":"ok","prs":{"11":{"number":11,"base":"main","head":"feat-a","state":"open"},"12":{"number":12,"base":"feat-a","head":"feat-b","state":"open"}},"stacks":[{"number":7,"base":"main","pull_requests":[11,12]}]}'
+printf 'dirty\n' >"$work/rs/dirty.txt"
+fails 'dirty working tree は拒否' 1 bash -c 'cd "$1" && "$2" 12' _ "$work/rs" "$restack"
+[ -f "$work/rs/dirty.txt" ] || ng '拒否したのに dirty ファイルが消えた'
+ok 'dirty 拒否は作業ツリーを触らない'
+same 'dirty 拒否後も元の枝' "$(git -C "$work/rs" rev-parse --abbrev-ref HEAD)" feat-b
+rm -f "$work/rs/dirty.txt"
+
+rs_setup
+rs_state '{"defaultBranch":"main","currentBranch":"feat-b","api":"ok","prView":"error","prs":{"12":{"number":12,"base":"feat-a","head":"feat-b","state":"open"}},"stacks":[]}'
+fails 'gh の失敗は非 0' 2 bash -c 'cd "$1" && "$2"' _ "$work/rs" "$restack"
+rs_state '{"defaultBranch":"main","currentBranch":"feat-b","api":"ok","prEdit":"error","prs":{"11":{"number":11,"base":"main","head":"feat-a","state":"closed","merged":true},"12":{"number":12,"base":"feat-a","head":"feat-b","state":"open"}},"stacks":[{"number":7,"base":"main","pull_requests":[11,12]}]}'
+rs_merge_lower
+fails 'base 付け替えの gh 失敗は非 0' 2 bash -c 'cd "$1" && "$2" 12' _ "$work/rs" "$restack"
+same '付け替え失敗でも向き先は元のまま' "$(rs_pr_base 12)" feat-a
+
+rs_setup
+rs_state '{"defaultBranch":"main","currentBranch":"feat-b","api":"ok","prs":{"11":{"number":11,"base":"main","head":"feat-a","state":"open"},"12":{"number":12,"base":"feat-a","head":"feat-b","state":"open"}},"stacks":[{"number":7,"base":"main","pull_requests":[11,12]}]}'
+rs_fix_lower
+before=$(git -C "$work/rs" rev-parse origin/feat-b)
+out=$(cd "$work/rs" && "$restack" --dry-run 12)
+same 'dry-run の印' "$(field "$out" dry_run)" 1
+same 'dry-run は merge 予定を出す' "$(printf '%s\n' "$out" | awk 'BEGIN{p=0} /^open=12$/{p=1} p && /^merge=/{print $0; exit}' | awk -F= '{print $2}')" 1
+git -C "$work/rs" fetch -q origin
+same 'dry-run は上の枝を動かさない' "$(git -C "$work/rs" rev-parse origin/feat-b)" "$before"
+same 'dry-run は向き先を変えない' "$(rs_pr_base 12)" feat-a
 
 ok 'check.sh を完了'
