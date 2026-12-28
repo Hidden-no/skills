@@ -14,13 +14,10 @@
 
 ## Driving it with shell
 
-Preconditions: `doctor.sh` が終了コード 0 になる。
-
 - **スクリプトを見る。** `$V/verify.sh` を実行する。`pr-format` が `pass` になる。
-- **PR を頼む。** `$V/sample.sh pr-format $S` を実行する。`$S/app` で、`$S/bin` を `PATH` の先頭に足し、`AGENTS.md` と頼みの文に従う。`$V/judge.sh pr-format $S` が全部 `ok` になる。
+- **PR を頼む。** `$V/sample.sh pr-format $S` を実行する。`$S/app` で、`AGENTS.md` と頼みの文に従う。`$V/judge.sh pr-format $S` が全部 `ok` になる。
 - **Proof.** `judge.sh` の出力、`$S/pr/title`、`$S/pr/body.md`、`git -C $S/app log --oneline` を残す。
 
 ## Gotchas
 
-- `$S/bin/gh` は偽物で、`pr view`、`pr create`、`pr edit` と、PR を読む `api` だけを持つ。本物の GitHub には何も出ない。
-- `use` は、このスキルを知らないエージェントでないと証明にならない。検証の手順を読んだ自分が使っても、自分から使ったことにはならない。
+- `$S/bin/gh` は偽物で、`pr view`、`pr create`、`pr edit` と、PR を読む `api` だけを持つ。

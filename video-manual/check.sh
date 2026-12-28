@@ -28,7 +28,7 @@ const out = process.argv[4], job = JSON.parse(fs.readFileSync(0, 'utf8'));
 fs.mkdirSync(out, { recursive: true });
 console.log(JSON.stringify(job.texts.map((text) => {
   const key = createHash('sha256').update(text + JSON.stringify(job.readings.filter((r) => text.includes(r.surface)))).digest('hex').slice(0, 16), file = `${out}/${key}.wav`;
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1', file]);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `sine=frequency=440:duration=${text.includes('長い文') ? 61 : 1}`, file]);
   return { text, key, reading: text, file };
 })));
 SH
@@ -74,7 +74,26 @@ export default {
 };
 JS
 
+manual() { node -e 'const fs = require("node:fs"), file = "video-manual/manual.json", conf = JSON.parse(fs.readFileSync(file, "utf8")); (0, eval)(process.argv[1])(conf); fs.writeFileSync(file, JSON.stringify(conf));' "$1"; }
+cp video-manual/manual.json manual.json
+refuses() {
+  manual "$2"
+  run 1 "$1" check
+  says '直し方が出る' "$3"
+  cp manual.json video-manual/manual.json
+}
+refuses 'セクションが9つ並ぶと止まる' '(c) => { c.sections = Array(9).fill("look"); }' '8つまでのまとまりに分ける'
+refuses 'まとまりの中が9つでも止まる' '(c) => { c.sections = [{ title: "x", sections: Array(9).fill("look") }]; }' '8つまでのまとまりに分ける'
+refuses '質問の例が4つあると止まる' '(c) => { c.questions = ["a", "b", "c", "d"]; }' 'questions は3つまで'
+refuses '色の書き方が違うと止まる' '(c) => { c.color = "blue"; }' '#1f5fbf の形'
+refuses '白い文字が読めない色で止まる' '(c) => { c.color = "#ffcc00"; }' '白い文字が読めない'
+refuses '声のクレジットが無いと止まる' '(c) => { delete c.voice.credit; }' 'voice.credit が無い'
+
+printf '.auth/' > video-manual/.gitignore
 run 3 '動画が無ければ、作り直しが要ると分かる' check
+[ "$(cat video-manual/.gitignore)" = $'.auth/\nsite/\n.work/\nnode_modules/' ] || ng '.gitignore が違う'
+ok '先にある .gitignore に、作り直せるものを足す'
+! grep -q '△' "$work/log" || ng '短いセクションが長いと言われた'
 run 0 '動画を作れる' build
 [ "$(ls video-manual/site/videos/*.mp4 | wc -l | tr -d ' ')" = 2 ] || ng '動画が2本ではない'
 ok 'セクションごとに動画がある'
@@ -104,8 +123,16 @@ run 1 '操作できない手順があれば止まる' check
 says 'どの手順かが分かる' '手順1「「追加」を押します。」が、書いたとおりに操作できない'
 sed -i.bak -e 's/>新規</>追加</' -e 's/メモ帳の一覧/メモ/' index.html
 
-rm -rf video-manual/site video-manual/.work
+cp video-manual/sections/look.mjs look.mjs
+sed -i.bak 's/メモの画面です。/長い文です。/' video-manual/sections/look.mjs && rm video-manual/sections/look.mjs.bak
+run 3 '文だけで61秒あっても、作り直しが要るとだけ言う' check
+says '長すぎるセクションが分かる' '△ look: 文だけで61秒ある'
+cp look.mjs video-manual/sections/look.mjs
+
+rm -rf video-manual/site video-manual/.work video-manual/.gitignore
 run 0 '動画だけが無い写しでは、作り直しは要らない' check
+[ "$(cat video-manual/.gitignore)" = $'site/\n.work/\nnode_modules/' ] || ng '.gitignore が違う'
+ok '.gitignore が無ければ作る'
 run 0 '動画だけが無い写しで、全部そろえられる' build
 [ "$(cksum video-manual/state.json video-manual/shots/*)" = "$before" ] || ng '記録が変わった'
 ok 'そろえても記録は変わらない'

@@ -15,10 +15,8 @@
 
 ## Driving it with shell
 
-Preconditions: `doctor.sh` が終了コード 0 になる。
-
 - **スクリプトを見る。** `$V/verify.sh` を実行する。`pr-tree` が `pass` になる。
-- **PR を頼む。** `$V/sample.sh pr-tree $S` を実行する。`$S/app` で、`$S/bin` を `PATH` の先頭に足し、`AGENTS.md` と頼みの文に従う。`$V/judge.sh pr-tree $S` が全部 `ok` になる。
+- **PR を頼む。** `$V/sample.sh pr-tree $S` を実行する。`$S/app` で、`AGENTS.md` と頼みの文に従う。`$V/judge.sh pr-tree $S` が全部 `ok` になる。
 - **役割を読む。** 役割がファイルの中身と合い、ファイル名の言い換えになっていない。消した `orders.js` に、代わりの `orders/` が書いてある。
 - **Proof.** `judge.sh` の出力と `$S/pr/body.md` を残す。
 

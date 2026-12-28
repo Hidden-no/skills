@@ -82,7 +82,7 @@ PR の head のコミットを `commit_id` にする。リポジトリの中で�
 <このスキルのフォルダ>/comment.sh <番号> <commit_id> <本文のファイル>
 ```
 
-`Verdict` の状態は、このあと `label.sh` に渡す `--findings`、`--checks`、`--unverified` と揃える。段階は `measure.sh` の `stage`。`Findings` には指摘を書く。`Verification` には、走らせたテストの件数とチェックの結果を書く。確かめられなかったことがあれば `Not verified` に書く。
+`Verdict` の状態は、このあと `label.sh` に渡す `--findings`、`--checks`、`--unverified` と揃える。段階は `measure.sh` の `stage`。`Verification` には、走らせたテストの件数とチェックの結果を書く。確かめられなかったことがあれば `Not verified` に書く。
 
 ## 7. ラベルを付ける
 
@@ -91,8 +91,6 @@ COMMENT のあと、このスキルのフォルダの `label.sh` を実行する
 - `--findings 1`: 新しい指摘がある、または前回の指摘が未解消
 - `--checks fail`: 走らせたビルド、lint、テストが落ちた
 - `--unverified 1`: 走らせるべき確認ができなかった。プロジェクトに無い lint やビルドは数えない
-
-どれでもなければ、3つとも問題なし側にする。S0 でビルドと基本チェックが通っていれば `--findings 0 --checks pass --unverified 0` にする。
 
 ```sh
 <このスキルのフォルダ>/label.sh <番号> \
