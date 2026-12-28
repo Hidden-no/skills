@@ -89,9 +89,10 @@ refuses '色の書き方が違うと止まる' '(c) => { c.color = "blue"; }' '#
 refuses '白い文字が読めない色で止まる' '(c) => { c.color = "#ffcc00"; }' '白い文字が読めない'
 refuses '声のクレジットが無いと止まる' '(c) => { delete c.voice.credit; }' 'voice.credit が無い'
 
+printf '.auth/' > video-manual/.gitignore
 run 3 '動画が無ければ、作り直しが要ると分かる' check
-[ "$(cat video-manual/.gitignore)" = $'site/\n.work/\nnode_modules/' ] || ng '.gitignore が違う'
-ok '作り直せるものを git に入れない'
+[ "$(cat video-manual/.gitignore)" = $'.auth/\nsite/\n.work/\nnode_modules/' ] || ng '.gitignore が違う'
+ok '先にある .gitignore に、作り直せるものを足す'
 ! grep -q '△' "$work/log" || ng '短いセクションが長いと言われた'
 run 0 '動画を作れる' build
 [ "$(ls video-manual/site/videos/*.mp4 | wc -l | tr -d ' ')" = 2 ] || ng '動画が2本ではない'
@@ -128,8 +129,10 @@ run 3 '文だけで61秒あっても、作り直しが要るとだけ言う' che
 says '長すぎるセクションが分かる' '△ look: 文だけで61秒ある'
 cp look.mjs video-manual/sections/look.mjs
 
-rm -rf video-manual/site video-manual/.work
+rm -rf video-manual/site video-manual/.work video-manual/.gitignore
 run 0 '動画だけが無い写しでは、作り直しは要らない' check
+[ "$(cat video-manual/.gitignore)" = $'site/\n.work/\nnode_modules/' ] || ng '.gitignore が違う'
+ok '.gitignore が無ければ作る'
 run 0 '動画だけが無い写しで、全部そろえられる' build
 [ "$(cksum video-manual/state.json video-manual/shots/*)" = "$before" ] || ng '記録が変わった'
 ok 'そろえても記録は変わらない'

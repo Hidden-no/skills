@@ -36,7 +36,9 @@ const wrong = [
 if (wrong.length) { for (const text of wrong) console.log(`✗ manual.json: ${text}`); process.exit(1); }
 if (groups.length > 20) console.log('△ manual.json: まとまりが20を超えている。見る人か業務でマニュアルを分ける案を、ユーザーに出す');
 const ignored = path.join(root, '.gitignore');
-if (!fs.existsSync(ignored)) fs.writeFileSync(ignored, 'site/\n.work/\nnode_modules/\n');
+const rules = fs.existsSync(ignored) ? fs.readFileSync(ignored, 'utf8') : '';
+const unlisted = ['site/', '.work/', 'node_modules/'].filter((x) => !rules.split(/\r?\n/).includes(x));
+if (unlisted.length) fs.writeFileSync(ignored, rules + (rules && !rules.endsWith('\n') ? '\n' : '') + unlisted.join('\n') + '\n');
 
 const app = await import(pathToFileURL(path.join(root, 'app.mjs')));
 const list = conf.sections.flatMap((x) => (typeof x === 'string' ? [{ id: x }] : x.sections.map((id) => ({ id, group: x.title }))));

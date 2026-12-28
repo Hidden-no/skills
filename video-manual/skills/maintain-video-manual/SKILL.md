@@ -21,7 +21,8 @@ disable-model-invocation: true
 1. **対象を見つける。** `video-manual/manual.json` を探す。無ければ作らずに止まり、`/create-video-manual` を案内する。
 2. **道具を原本と比べる。** 先に `npx skills update` で原本を新しくする。`video-manual/tools/` を、このスキルの隣の `create-video-manual/tools/` と `diff -r` し、違えば原本で置き換える。原本が無ければ、比べられなかったと報告する。
 3. **ずれを見つける。** `node video-manual/tools/setup.mjs` のあと、`node video-manual/tools/build.mjs check` を動かす。
-   - `✗`: 書いたとおりに操作できない。外部のサイトなら、つながらなかっただけのことがあるので、もう一度動かす。画面と、変わったコードを見て、台本を直す。
+   - `✗ manual.json`: `manual.json` の決まりに合わない。出たとおりに `manual.json` を直し、もう一度動かす。
+   - ほかの `✗`: 書いたとおりに操作できない。外部のサイトなら、つながらなかっただけのことがあるので、もう一度動かす。画面と、変わったコードを見て、台本を直す。
    - `●`: 台本か画面が変わった。出た手順の `video-manual/shots/`（前）と `video-manual/.work/shots/`（今）を見比べる。文が今の画面と合わなければ、台本を直す。見た目だけの違いなら、台本はそのままでよい。
    ユーザーが直したい文や読み方を言っていれば、それも台本か `readings.json` に入れる。
 4. **足りない用事を探す。** 台本が前に変わったあとのアプリの変更を `git log` で読む。使う人が済ませる用事が増えていればセクションを足し、無くなっていれば `manual.json` とファイルから消す。小さな変更では足さない。外部のサイトなら、`git log` の代わりに、公式のヘルプと更新のお知らせを読む。
