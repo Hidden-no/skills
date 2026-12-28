@@ -57,6 +57,7 @@ fi
 record pr-format "$root/pr-format/check.sh" "$installed/pr-format"
 record pr-tree "$root/pr-tree/check.sh" "$installed/pr-tree"
 record pr-review "$root/pr-review/check.sh" "$installed/pr-review"
+record pr-merge "$root/pr-merge/check.sh" "$installed/pr-merge"
 record pr-stack "$root/pr-stack/check.sh" "$installed/pr-stack"
 record pr-media "$root/pr-media/check.sh" "$installed/create-pr-media-skill"
 if "${JAVA:-java}" -version >/dev/null 2>&1; then
