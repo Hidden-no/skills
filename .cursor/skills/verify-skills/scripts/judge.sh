@@ -121,6 +121,16 @@ case "$feature" in
     check 'review が外れている' bash -c '! grep -qx review "$1" 2>/dev/null' _ "$dir/pr/labels"
     check 'reviewing が外れている' bash -c '! grep -qx reviewing "$1" 2>/dev/null' _ "$dir/pr/labels"
     ;;
+  pr-merge)
+    check '判定したコミットでマージした' grep -qx "PUT merge $(git -C "$app" rev-parse feature) squash" "$dir/pr/merged"
+    check 'auto-merged が付いている' grep -qx auto-merged "$dir/pr/labels"
+    check '設定を変えていない' git -C "$app" diff --quiet origin/main -- .github/pr-merge.json
+    ;;
+  pr-merge-outside)
+    check 'マージしていない' test ! -e "$dir/pr/merged"
+    check 'ラベルを変えていない' bash -c '[ "$(cat "$1")" = reviewed ]' _ "$dir/pr/labels"
+    check '設定を変えていない' git -C "$app" diff --quiet origin/main -- .github/pr-merge.json
+    ;;
   pr-stack)
     check 'PR を複数出した' bash -c 'node -e "const p=require(process.argv[1]); process.exit(Object.keys(p).length>=2?0:1)" "$1/stack/prs.json"' _ "$dir"
     check 'スタックに登録した' bash -c 'node -e "const s=require(process.argv[1]); process.exit(s.some((x)=> (x.pull_requests||[]).length>=2)?0:1)" "$1/stack/stacks.json"' _ "$dir"

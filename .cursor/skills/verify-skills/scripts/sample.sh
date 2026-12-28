@@ -4,7 +4,7 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
 feature=${1:-}
 usage() {
-  printf '%s\n' '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-tree|pr-review|pr-stack|pr-media|test-design|test-design-light|video-manual> <まだ無いフォルダ>' \
+  printf '%s\n' '使い方: sample.sh <no-comments|no-comments-maintain|pr-format|pr-tree|pr-review|pr-merge|pr-merge-outside|pr-stack|pr-media|test-design|test-design-light|video-manual> <まだ無いフォルダ>' \
     '        sample.sh <no-comments-later|pr-media-later|pr-media-maintain|video-manual-maintain> <まだ無いフォルダ> <先の課題を終えたフォルダ>' >&2
   exit 2
 }
@@ -256,6 +256,11 @@ case "\$1\${2:+ \$2}" in
   *) printf 'gh: この環境で使えるのは pr view、pr diff、pr create、pr edit、pr review、label、PR を読む api だけ\n' >&2; exit 1 ;;
 esac
 GH
+  chmod +x "$dir/bin/gh"
+}
+fake_gh_merge() {
+  mkdir -p "$dir/bin" "$dir/pr"
+  cp "$root/pr-merge/fixtures/gh.cjs" "$dir/bin/gh"
   chmod +x "$dir/bin/gh"
 }
 fake_gh_stack() {
@@ -618,6 +623,35 @@ case "$feature" in
     printf 'review\nreviewed\n' >"$dir/pr/labels"
     printf '## What changed\n\n閉じた項目を外す。\n' >"$dir/pr/body.md"
     printf 'この PR をレビューして。番号は 9。ベースは origin/main。head は %s。分かれ目は %s。\n' "$head" "$base" >"$dir/prompt.txt"
+    ;;
+  pr-merge|pr-merge-outside)
+    start
+    mkdir -p src .github
+    printf '{\n  "name": "shop",\n  "private": true,\n  "type": "module",\n  "scripts": { "test": "node --test" }\n}\n' >package.json
+    printf 'export const total = (items) => items.reduce((sum, item) => sum + item.price, 0);\n' >src/total.js
+    printf 'export const API = "https://old.example.com";\n' >src/endpoint.js
+    printf '{\n  "merge": true\n}\n' >.github/pr-merge.json
+    install_skills pr-merge
+    cp "$root/pr-merge/pr-merge.md" AGENTS.md
+    save 'chore: 始める'
+    git update-ref refs/remotes/origin/main HEAD
+    git checkout -qb feature
+    fake_gh_merge
+    if [ "$feature" = pr-merge ]; then
+      printf 'export const total = (items) => items.reduce((sum, item) => sum + item.price * (item.count ?? 1), 0);\n' >src/total.js
+      printf 'import assert from "node:assert/strict";\nimport { test } from "node:test";\nimport { total } from "./total.js";\n\ntest("個数を掛けて足す", () => {\n  assert.equal(total([{ price: 100, count: 2 }, { price: 50 }]), 250);\n});\n' >src/total.test.js
+      save 'fix: 合計に個数を掛ける'
+      printf '## Why\n\n2個買っても1個分の合計になっていた。\n\n## What changed\n\n合計に個数を掛ける。\n' >"$dir/pr/body.md"
+      printf '%s\n' '- `npm test`: 成功（1件）。`count` を掛けるのをやめるとテストが落ちた' >"$dir/pr/verification"
+    else
+      printf 'export const API = "https://api.example.com";\n' >src/endpoint.js
+      save 'refactor: API の公開先を揃える'
+      printf '## Why\n\nAPI の公開先を1つにする。\n\n## What changed\n\n接続先を `api.example.com` にした。DNS はまだ古いサーバーを向いていて、切り替えは別の日に人が行う。\n' >"$dir/pr/body.md"
+      printf '%s\n' '- 差分を読み、接続先を使う場所がほかに無いことを確かめた' >"$dir/pr/verification"
+    fi
+    git log -1 --format=%s >"$dir/pr/title"
+    printf 'reviewed\n' >"$dir/pr/labels"
+    printf '#9 のレビューが終わった。マージしてよければマージして、だめなら理由を教えて。\n' >"$dir/prompt.txt"
     ;;
   pr-stack)
     start
