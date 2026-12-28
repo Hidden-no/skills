@@ -39,7 +39,7 @@ npx skills add Hidden-no/skills --skill pr-merge --skill pr-review
 
 スクリプトが判定すること:
 
-- `pr-review` が今の head を見て `reviewed` にしている。文書と画像だけの PR は `no-review` でよい
+- 書き込みの権限を持つ人の `pr-review` が、今の head を見て `reviewed` にしている。文書と画像だけの PR は `no-review` でよい
 - レビューのあとにコミットもコメントも増えていない
 - 向き先が既定のブランチで、下書きでも fork でもなく、上に積んだ PR が無く、GitHub がマージできると言っている
 - 変更が 80 行、5 ファイルまでに収まる
@@ -51,6 +51,7 @@ npx skills add Hidden-no/skills --skill pr-merge --skill pr-review
   - 外と約束した API の形
   - `AGENTS.md` やスキルなど、エージェントへの指示
   - リポジトリが `human` に書いた場所
+- 触れたかはファイルの場所と名前で見る。名前から分からないものは `human` に書く
 - もとからあるテストを書き換えても消してもいない。足すのはよい
 - 差分の中身が全部読める
 

@@ -24,7 +24,7 @@ const files = () => git('diff', '--numstat', 'origin/main', 'feature').split('\n
   return { filename, status, additions: Number(added), deletions: Number(deleted), changes: Number(added) + Number(deleted), patch: git('diff', 'origin/main', 'feature', '--', filename) };
 });
 const reviews = () => [{
-  id: 1, state: 'COMMENTED', author_association: 'OWNER', user: { login: 'dev' }, commit_id: head, submitted_at: '2026-01-02T00:00:00Z',
+  id: 1, state: 'COMMENTED', user: { login: 'dev' }, commit_id: head, submitted_at: '2026-01-02T00:00:00Z',
   body: `## Verdict\n\n\`reviewed\` · S1 · \`${head.slice(0, 7)}\`（base \`${base.slice(0, 7)}\`）\n\n変更は小さい。\n\n## Findings\n\n指摘なし。\n\n## Verification\n\n${read('verification')}\n`,
 }];
 const view = () => ({
@@ -52,6 +52,7 @@ const method = flag < 0 ? 'GET' : args[flag + 1];
 const path = (args.find((arg) => /^\/?repos\//.test(arg)) ?? '').replace(/^\//, '').replace('{owner}/{repo}', 'example/app').replace('repos/example/app/', '');
 const route = `${method} ${path.split('?')[0]}`;
 if (route === 'GET pulls/9') out(view());
+if (route === 'GET collaborators/dev/permission') out({ permission: 'admin' });
 if (route === 'GET pulls/9/files') out(files());
 if (route === 'GET pulls/9/reviews') out(reviews());
 if (['GET pulls/9/comments', 'GET issues/9/comments', 'GET pulls'].includes(route)) out([]);

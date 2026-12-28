@@ -30,6 +30,9 @@ if (path.startsWith('contents/')) {
   if (world.configError) fail(world.configError);
   world.config === null ? fail('gh: Not Found (HTTP 404)') : out(world.config);
 }
+if (path === 'collaborators/dev/permission') out({ permission: 'write' });
+if (path === 'collaborators/outsider/permission') out({ permission: 'read' });
+if (path === 'collaborators/ghost/permission') fail('gh: Not Found (HTTP 404)');
 if (path === 'pulls/9') {
   const pr = world.pr;
   if (world.pending > 0) {
@@ -52,7 +55,7 @@ const HEAD = 'a'.repeat(40);
 const OLD = 'b'.repeat(40);
 const file = (filename, more = {}) => ({ filename, status: 'modified', additions: 5, deletions: 1, changes: 6, patch: '@@', ...more });
 const review = (more = {}) => ({
-  author_association: 'OWNER',
+  user: { login: 'dev' },
   commit_id: HEAD,
   submitted_at: '2026-01-02T00:00:00Z',
   body: `## Verdict\n\n\`reviewed\` · S1 · \`${HEAD.slice(0, 7)}\`（base \`1234567\`）\n\n小さい。\n`,
@@ -104,7 +107,7 @@ check('文書は行数に数えない', 'judge', (w) => { w.files = [file('src/a
 check('設定で上限を下げられる', 'human', (w) => { w.config = '{"merge":true,"max_lines":5}'; });
 check('設定で上限を上げられる', 'judge', (w) => { w.config = '{"merge":true,"max_lines":500}'; w.files = [file('src/a.js', { additions: 400 })]; });
 
-for (const path of ['db/migrations/001.up', 'db/a.sql', 'internal/persistence/migrator.go', 'src/auth/login.js', 'src/OAuthClient.ts', 'src/billing.js',
+for (const path of ['db/migrations/001.up', 'db/a.sql', 'internal/persistence/migrator.go', 'src/auth/login.js', 'src/OAuthClient.ts', 'src/oauth2.js', 'src/OAuth2Client.ts', 'src/JWTVerifier.ts', 'src/sso.js', 'db/schema.rb', 'alembic/versions/001.py', 'k8s/app.yaml', 'src/billing.js',
   '.github/workflows/ci.yml', 'Dockerfile', 'apps/web/wrangler.jsonc', 'scripts/deploy-cloudrun.sh', '.env.example', 'Config/Release.xcconfig',
   'apps/web/package.json', 'pnpm-lock.yaml', 'go.sum', 'eslint.config.js', 'apps/api/tsconfig.json', 'vitest.config.ts', 'openapi.json',
   'AGENTS.md', 'apps/web/CLAUDE.md', '.agents/skills/x/run.sh', 'x/skills/y/SKILL.md', '.github/pr-merge.json']) {
@@ -134,8 +137,9 @@ check('レビューのあとにコミットが増えたら待つ', 'wait', (w) =
 check('最新が needs-fix なら待つ', 'wait', (w) => { w.reviews = [review(), review({ submitted_at: '2026-01-03T00:00:00Z', body: review().body.replace('reviewed', 'needs-fix') })]; });
 check('needs-fix のあとの reviewed は通す', 'judge', (w) => { w.reviews = [review({ submitted_at: '2026-01-01T00:00:00Z', commit_id: OLD, body: review().body.replace('reviewed', 'needs-fix') }), review()]; });
 check('改行が CRLF でも読む', 'judge', (w) => { w.reviews = [review({ body: review().body.replaceAll('\n', '\r\n') })]; });
-check('外の人が書いた Verdict は数えない', 'wait', (w) => { w.reviews = [review({ author_association: 'NONE' })]; });
-check('外の人の Verdict で上書きされない', 'human', (w) => { w.reviews = [review(), review({ author_association: 'NONE', submitted_at: '2026-01-03T00:00:00Z' })]; });
+check('外の人が書いた Verdict は数えない', 'wait', (w) => { w.reviews = [review({ user: { login: 'outsider' } })]; });
+check('権限を引けない人の Verdict は数えない', 'wait', (w) => { w.reviews = [review({ user: { login: 'ghost' } })]; });
+check('外の人の Verdict で上書きされない', 'human', (w) => { w.reviews = [review(), review({ user: { login: 'outsider' }, submitted_at: '2026-01-03T00:00:00Z' })]; });
 check('レビューのあとのコメントは人に回す', 'human', (w) => { w.comments = [at(3)]; }, 'コメント');
 check('レビューのあとの行コメントは人に回す', 'human', (w) => { w.inline = [at(3)]; }, 'コメント');
 check('レビューの前のコメントは通す', 'judge', (w) => { w.comments = [at(1)]; });

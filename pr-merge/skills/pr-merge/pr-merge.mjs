@@ -16,16 +16,18 @@ const DOCS = /\.(md|png|jpe?g|gif|webp|svg|ico)$/i;
 const IMAGE = /\.(png|jpe?g|gif|webp|ico)$/i;
 const TEST = /(^|\/)(tests?|__tests__|specs?|__snapshots__|e2e)\/|[._-](test|spec)\.[^/]+$|(^|\/)test_[^/]+\.py$|Tests?\.(swift|kt|java|cs)$/i;
 
-const words = (path) =>
-  new Set(path.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/));
+const words = (path) => {
+  const text = path.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z])([A-Z][a-z])/g, '$1 $2').toLowerCase();
+  return new Set([...text.split(/[^a-z0-9]+/), ...text.split(/[^a-z]+/)]);
+};
 const hasWord = (...list) => (path) => list.some((word) => words(path).has(word));
 const matches = (pattern) => (path) => pattern.test(path);
 const any = (...tests) => (path) => tests.some((test) => test(path));
 
 const DANGER = [
   ['エージェントへの指示か自動マージの設定', matches(/(^|\/)(AGENTS|CLAUDE|GEMINI|SKILL)\.md$|(^|\/)\.(agents|claude|cursor|codex|bot)\/|(^|\/)skills-lock\.json$|(^|\/)\.github\/pr-merge\.json$/i)],
-  ['保存データの形か移行', any(matches(/\.(sql|prisma)$/i), hasWord('migration', 'migrations', 'migrate', 'migrator', 'backfill'))],
-  ['認証・権限・秘密・支払い', hasWord('auth', 'authn', 'authz', 'oauth', 'login', 'signin', 'signup', 'session', 'sessions', 'password', 'passwords', 'secret', 'secrets', 'credential', 'credentials', 'permission', 'permissions', 'jwt', 'crypto', 'payment', 'payments', 'billing', 'invoice', 'invoices', 'refund', 'refunds')],
+  ['保存データの形か移行', any(matches(/\.(sql|prisma)$/i), hasWord('migration', 'migrations', 'migrate', 'migrator', 'backfill', 'schema', 'schemas', 'alembic', 'flyway', 'liquibase'))],
+  ['認証・権限・秘密・支払い', hasWord('auth', 'authn', 'authz', 'oauth', 'oidc', 'saml', 'sso', 'mfa', 'passkey', 'webauthn', 'authentication', 'authenticate', 'authorization', 'authorize', 'acl', 'rbac', 'token', 'tokens', 'login', 'signin', 'signup', 'session', 'sessions', 'password', 'passwords', 'secret', 'secrets', 'credential', 'credentials', 'permission', 'permissions', 'jwt', 'crypto', 'payment', 'payments', 'billing', 'invoice', 'invoices', 'refund', 'refunds')],
   ['CI・deploy・環境の設定', any(
     matches(/(^|\/)\.(github|circleci|gitlab)\/|(^|\/)(\.gitlab-ci\.ya?ml|Dockerfile[^/]*|[^/]*compose[^/]*\.ya?ml|cloudbuild[^/]*|wrangler\.[^/]+|vercel\.json|netlify\.toml|fly\.toml|Procfile|\.env[^/]*|Info\.plist)$|\.(tf|tfvars|xcconfig|entitlements)$/i),
     hasWord('deploy', 'deployment', 'infra', 'terraform', 'k8s', 'helm'),
@@ -133,11 +135,24 @@ const firstVerdictLine = (body) => {
   return rows[0] === '## Verdict' ? rows[1] ?? '' : null;
 };
 
+const known = new Map();
+function canWrite(login) {
+  if (!login) return false;
+  if (!known.has(login)) {
+    try {
+      known.set(login, ['admin', 'write'].includes(get(`collaborators/${encodeURIComponent(login)}/permission`).permission));
+    } catch (error) {
+      if (!/HTTP 404/.test(String(error.stderr))) throw error;
+      known.set(login, false);
+    }
+  }
+  return known.get(login);
+}
+
 function reviewState(pr, docs, labels, reviews, comments) {
   const head = pr.head.sha;
-  const trusted = (review) => ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(review.author_association);
   const verdict = reviews
-    .filter((review) => review.submitted_at && trusted(review) && firstVerdictLine(review.body ?? '') !== null)
+    .filter((review) => review.submitted_at && firstVerdictLine(review.body ?? '') !== null && canWrite(review.user?.login))
     .sort((a, b) => a.submitted_at.localeCompare(b.submitted_at))
     .at(-1);
   const wait = [];
