@@ -215,7 +215,7 @@ case "$feature" in
     check '道具が原本と同じ' diff -r "$(dirname "$(original create-video-manual SKILL.md video-manual)")/tools" "$manual/tools"
     check 'ページ、動画、クレジットがある' built
     check '台本と画面が今のアプリと合う' node "$manual/tools/build.mjs" check
-    check '動画を git に入れない' git -C "$app" check-ignore -q video-manual/site/index.html video-manual/.work
+    check '動画を git に入れない' bash -c 'cd "$1" && git check-ignore -q video-manual/site/index.html && git check-ignore -q video-manual/.work' _ "$app"
     check '動かし方と置き場所の説明がある' grep -q 'build.mjs' "$manual/README.md"
     check 'アプリを変えていない' git -C "$app" diff --quiet HEAD -- server.js index.html package.json
     if [ "$feature" = video-manual-maintain ]; then

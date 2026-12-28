@@ -22,7 +22,7 @@ metadata:
 .cursor/skills/verify-skills/scripts/sample.sh <機能> <まだ無いフォルダ>
 ```
 
-機能は `no-comments`、`no-comments-maintain`、`pr-format`、`pr-tree`、`pr-review`、`pr-stack`、`pr-media`、`test-design`、`test-design-light`、`video-manual`。作ったものをあとで使う `no-comments-later`、`pr-media-later`、`pr-media-maintain`、`video-manual-maintain` には、先の機能を動かし終えたフォルダも渡す。`app` のパスと、使う人の頼みの文が出たら準備ができている。スキルは、このチェックアウトから、コミットしていない変更も含めて入る。
+引数なしで実行すると、機能の一覧が出る。作ったものをあとで使う機能には、先の機能を動かし終えたフォルダも渡す。`app` のパスと、使う人の頼みの文が出たら準備ができている。スキルは、このチェックアウトから、コミットしていない変更も含めて入る。
 
 サンプルごとにフォルダが分かれているので、並べて動かしてよい。
 

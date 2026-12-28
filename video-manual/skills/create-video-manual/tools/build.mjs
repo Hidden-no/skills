@@ -23,6 +23,21 @@ const takes = read(path.join(site, 'takes.json'), {});
 const machine = `${process.platform}-${process.arch}`;
 if (!fs.existsSync(python) || !fs.existsSync(model(conf.voice.model))) { console.error('音声の用意が無い。先に setup.mjs を実行する'); process.exit(1); }
 
+const luminance = (color) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((sum, x, i) => sum + x * [0.2126, 0.7152, 0.0722][i], 0);
+const groups = conf.sections.filter((x) => typeof x !== 'string');
+const wrong = [
+  [conf.sections, ...groups.map((x) => x.sections)].some((x) => x.filter((y) => typeof y === 'string').length > 8) &&
+    'sections が8つを超えて並んでいる。使う人のしたいことで、8つまでのまとまりに分ける: { "title": "整理する", "sections": ["edit", "drop"] }',
+  conf.questions?.length > 3 && 'questions は3つまでにする',
+  conf.color && !/^#[0-9a-f]{6}$/i.test(conf.color) && 'color は #1f5fbf の形で書く',
+  /^#[0-9a-f]{6}$/i.test(conf.color) && 1.05 / (luminance(conf.color) + 0.05) < 4.5 && `color の ${conf.color} では、載せる白い文字が読めない。もっと濃くする`,
+  !conf.voice.credit?.includes('VOICEVOX') && 'voice.credit が無い。声の規約で要るので「音声: VOICEVOX:ずんだもん」のように書く',
+].filter(Boolean);
+if (wrong.length) { for (const text of wrong) console.log(`✗ manual.json: ${text}`); process.exit(1); }
+if (groups.length > 20) console.log('△ manual.json: まとまりが20を超えている。見る人か業務でマニュアルを分ける案を、ユーザーに出す');
+const ignored = path.join(root, '.gitignore');
+if (!fs.existsSync(ignored)) fs.writeFileSync(ignored, 'site/\n.work/\nnode_modules/\n');
+
 const app = await import(pathToFileURL(path.join(root, 'app.mjs')));
 const list = conf.sections.flatMap((x) => (typeof x === 'string' ? [{ id: x }] : x.sections.map((id) => ({ id, group: x.title }))));
 const known = (id) => list.some((x) => x.id === id);
@@ -54,6 +69,10 @@ function speak() {
 fs.rmSync(now, { recursive: true, force: true });
 for (const dir of [shots, now, path.join(site, 'videos')]) fs.mkdirSync(dir, { recursive: true });
 speak();
+for (const s of sections) {
+  const seconds = Math.round(s.voices.reduce((sum, v) => sum + v.ms, 0) / 1000);
+  if (seconds > 60) console.log(`△ ${s.id}: 文だけで${seconds}秒ある。60秒までになるように、用事を分ける`);
+}
 
 const changed = [], missing = [];
 let broken = false;
